@@ -64,7 +64,7 @@ import HotelModal from './components/visits/HotelModal'
 import PlaceVisitModal from './components/visits/PlaceVisitModal'
 import ReportModal from './components/reports/ReportModal'
 import CountryFlag from './components/shared/CountryFlag'
-import { LoadingScreen, SummaryRow } from './components/shared/UI'
+import { LoadingScreen } from './components/shared/UI'
 import { applyDocumentBranding } from './utils/branding'
 import { canAccess, formatTime, userDisplayName } from './utils/format'
 
@@ -665,8 +665,8 @@ Object.assign(translations.km, {
   'Organization': 'រចនាសម្ព័ន្ធស្ថាប័ន',
   'System & Account': 'ប្រព័ន្ធ & គណនី',
   'My Attendance': 'វត្តមានរបស់ខ្ញុំ',
-  'Daily Log & Absent Check': 'កំណត់ត្រាប្រចាំថ្ងៃ & ពិនិត្យអវត្តមាន',
-  'Range Analytics & Export': 'វិភាគតាមកាលបរិច្ឆេទ & នាំចេញ',
+  'Daily Attendance': 'វត្តមានប្រចាំថ្ងៃ',
+  'Attendance Reports': 'របាយការណ៍វត្តមាន',
 })
 
 function translate(language, label) {
@@ -1259,13 +1259,13 @@ function AppShell({ isLoaded, initialBranding = {} }) {
     <div className={clsx(dark && 'dark')}>
       <div className="min-h-screen bg-[#f7f9fc] text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
         <aside className={clsx(
-          'fixed inset-y-0 left-0 z-40 flex flex-col overflow-x-hidden overflow-y-auto border-r border-white/8 bg-[#071927] text-white shadow-2xl transition-all duration-300',
-          sidebarOpen ? 'w-72 translate-x-0' : '-translate-x-full lg:translate-x-0',
-          sidebarCollapsed ? 'lg:w-20' : 'lg:w-72',
+          'fixed inset-y-0 left-0 z-40 flex flex-col overflow-hidden border-r border-white/8 bg-[#071927] text-white shadow-2xl transition-all duration-300',
+          sidebarOpen ? 'w-64 translate-x-0' : '-translate-x-full lg:translate-x-0',
+          sidebarCollapsed ? 'lg:w-20' : 'lg:w-64',
         )}>
           {/* Brand Header */}
           <div className={clsx(
-            'flex items-center border-b border-white/10 transition-all duration-300',
+            'flex shrink-0 items-center border-b border-white/8 bg-[#071927] transition-all duration-300',
             isDesktopCollapsed ? 'justify-center px-3 py-4' : 'justify-between px-5 py-4',
           )}>
             <div className="flex min-w-0 items-center gap-3">
@@ -1273,18 +1273,18 @@ function AppShell({ isLoaded, initialBranding = {} }) {
                 <img
                   src={companyLogoUrl}
                   alt={companyName}
-                  className="h-11 w-11 shrink-0 rounded-xl border border-white/15 object-cover shadow-lg"
+                  className="h-10 w-10 shrink-0 rounded-xl border border-white/15 object-cover shadow-md"
                 />
               ) : (
-                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-lg shadow-emerald-950/35 ring-1 ring-white/15">
-                  <Activity size={21} />
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-md shadow-emerald-950/35 ring-1 ring-white/15">
+                  <Activity size={19} />
                 </div>
               )}
               {!isDesktopCollapsed && (
                 <div className="min-w-0">
-                  <h1 className="truncate text-lg font-extrabold tracking-tight text-white">{companyName}</h1>
-                  <p className="truncate text-[11px] font-medium text-emerald-300/90">
-                    {translate(language, 'Employee Panel')}
+                  <h1 className="truncate text-base font-extrabold tracking-tight text-white">{companyName}</h1>
+                  <p className="truncate text-[11px] font-medium text-emerald-300/85">
+                    {roleName}
                   </p>
                 </div>
               )}
@@ -1299,7 +1299,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
           </div>
 
           {/* Navigation Links */}
-          <nav className={clsx('flex-1 space-y-1 py-4', isDesktopCollapsed ? 'px-2.5' : 'px-3.5')}>
+          <nav className={clsx('sidebar-scroll flex-1 space-y-1 overflow-y-auto overflow-x-hidden py-4', isDesktopCollapsed ? 'px-2.5' : 'px-3.5')}>
             {/* 1. OVERVIEW & ATTENDANCE */}
             {!isDesktopCollapsed && (
               <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400/75">
@@ -1556,37 +1556,39 @@ function AppShell({ isLoaded, initialBranding = {} }) {
             )}
           </nav>
 
-          {/* Bottom Summary Card (Hidden when collapsed to icon-rail) */}
-          {!isDesktopCollapsed ? (
-            <div className="px-3.5 pb-4">
-              <div className="rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.08] to-white/[0.03] p-4 text-sm shadow-inner">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold uppercase tracking-wider text-emerald-300">
-                    {translate(language, "Today's Summary")}
-                  </p>
-                  <span className={clsx(
-                    'h-2 w-2 rounded-full',
-                    isCompletedToday ? 'bg-slate-400' : isCheckedIn ? 'animate-pulse bg-emerald-400' : 'bg-amber-400',
-                  )} />
+          {/* Compact Status Footer */}
+          {!isDesktopCollapsed && (
+            <div className="shrink-0 border-t border-white/8 bg-[#071927] px-3.5 py-3">
+              <div className="rounded-xl bg-white/[0.04] px-3.5 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 text-xs font-bold text-slate-200">
+                    <span className={clsx(
+                      'h-2 w-2 rounded-full',
+                      isCompletedToday ? 'bg-slate-400' : isCheckedIn ? 'animate-pulse bg-emerald-400' : 'bg-amber-400',
+                    )} />
+                    {isCompletedToday
+                      ? translate(language, 'Off Duty')
+                      : isCheckedIn
+                        ? translate(language, 'Working')
+                        : translate(language, 'Not Checked In')}
+                  </span>
+                  <span className="text-[11px] font-semibold tabular-nums text-emerald-300/90">
+                    {today?.check_in_at ? formatTime(today.check_in_at) : '--:--'}
+                  </span>
                 </div>
-                <div className="mt-3 space-y-2 text-xs text-slate-300">
-                  <SummaryRow label={translate(language, 'Check In')} value={formatTime(today?.check_in_at)} />
-                  <SummaryRow label={translate(language, 'Check Out')} value={formatTime(today?.check_out_at)} />
-                  <SummaryRow label={translate(language, 'Total Visits')} value={String(data.visits.length)} />
-                  <SummaryRow label={translate(language, 'Working Minutes')} value={today?.work_minutes ? `${today.work_minutes} min` : '-'} />
-                </div>
+                {(today?.check_out_at || today?.work_minutes > 0 || data.visits.length > 0) && (
+                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
+                    <span>
+                      {today?.check_out_at
+                        ? `${translate(language, 'Out')}: ${formatTime(today.check_out_at)}`
+                        : today?.work_minutes
+                          ? `${today.work_minutes} min`
+                          : translate(language, "Today's Summary")}
+                    </span>
+                    <span>{data.visits.length} {translate(language, 'Visits')}</span>
+                  </div>
+                )}
               </div>
-            </div>
-          ) : (
-            <div className="flex justify-center pb-4">
-              <button
-                type="button"
-                onClick={() => setSidebarCollapsed(false)}
-                title={translate(language, 'Expand sidebar')}
-                className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/10 hover:text-white"
-              >
-                <Menu size={17} />
-              </button>
             </div>
           )}
         </aside>
@@ -1598,7 +1600,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
           />
         )}
 
-        <main className={clsx('transition-all duration-300', sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-72')}>
+        <main className={clsx('transition-all duration-300', sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64')}>
           <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 px-4 py-3 shadow-xs backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/85 sm:px-6">
             <div className="flex items-center justify-between gap-4">
               {/* Left: Sidebar Toggle + Breadcrumb & Page Title */}
@@ -2056,27 +2058,26 @@ function SidebarButton({ item, active, collapsed = false, language = 'en', unrea
       onClick={onClick}
       title={collapsed ? labelText : undefined}
       className={clsx(
-        'group relative flex w-full items-center rounded-xl text-left text-sm font-semibold transition-all duration-150',
-        collapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3 py-2.5',
+        'group relative flex w-full items-center rounded-xl text-left text-[13.5px] font-semibold transition-all duration-150',
+        collapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2',
         isActive
-          ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-950/35'
-          : 'text-slate-300 hover:bg-white/[0.08] hover:text-white',
+          ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-md shadow-emerald-950/35'
+          : 'text-slate-300/90 hover:bg-white/[0.07] hover:text-white',
       )}
     >
-      <span className={clsx('flex items-center', collapsed ? 'justify-center' : 'gap-3')}>
-        <span className={clsx(
-          'grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors',
-          isActive
-            ? 'bg-white/15 text-white'
-            : 'bg-white/[0.04] text-slate-300 group-hover:bg-white/10 group-hover:text-white',
-        )}>
-          <item.icon size={17} />
-        </span>
+      <span className={clsx('flex min-w-0 items-center', collapsed ? 'justify-center' : 'gap-3')}>
+        <item.icon
+          size={18}
+          className={clsx(
+            'shrink-0 transition-colors',
+            isActive ? 'text-white' : 'text-slate-400 group-hover:text-white',
+          )}
+        />
         {!collapsed && <span className="truncate">{labelText}</span>}
       </span>
       {!collapsed && item.label === 'Notifications' && unreadCount > 0 ? (
         <span className={clsx(
-          'grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold',
+          'grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[11px] font-bold',
           isActive ? 'bg-white text-emerald-700' : 'bg-emerald-500 text-white',
         )}>
           {unreadCount}
@@ -2084,7 +2085,7 @@ function SidebarButton({ item, active, collapsed = false, language = 'en', unrea
       ) : collapsed && item.label === 'Notifications' && unreadCount > 0 ? (
         <span className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-[#071927]" />
       ) : !collapsed && withChevron ? (
-        <ChevronDown size={15} className="text-slate-400" />
+        <ChevronDown size={15} className="shrink-0 text-slate-400" />
       ) : null}
     </button>
   )
@@ -2097,22 +2098,23 @@ function SidebarAccordion({ label, icon: Icon, isOpen, isActiveGroup = false, co
         onClick={onToggle}
         title={collapsed ? label : undefined}
         className={clsx(
-          'group flex w-full items-center rounded-xl text-left text-sm font-semibold transition-all duration-150',
-          collapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3 py-2.5',
+          'group flex w-full items-center rounded-xl text-left text-[13.5px] font-semibold transition-all duration-150',
+          collapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2',
           isActiveGroup
-            ? 'bg-white/[0.09] text-emerald-300'
-            : 'text-slate-300 hover:bg-white/[0.08] hover:text-white',
+            ? 'bg-gradient-to-r from-emerald-500/20 to-teal-500/10 text-emerald-300 ring-1 ring-emerald-400/25'
+            : isOpen
+              ? 'bg-white/[0.06] text-white'
+              : 'text-slate-300/90 hover:bg-white/[0.07] hover:text-white',
         )}
       >
-        <span className={clsx('flex items-center', collapsed ? 'justify-center' : 'gap-3')}>
-          <span className={clsx(
-            'grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors',
-            isActiveGroup
-              ? 'bg-emerald-500/20 text-emerald-300'
-              : 'bg-white/[0.04] text-slate-300 group-hover:bg-white/10 group-hover:text-white',
-          )}>
-            <Icon size={17} />
-          </span>
+        <span className={clsx('flex min-w-0 items-center', collapsed ? 'justify-center' : 'gap-3')}>
+          <Icon
+            size={18}
+            className={clsx(
+              'shrink-0 transition-colors',
+              isActiveGroup ? 'text-emerald-400' : isOpen ? 'text-emerald-300' : 'text-slate-400 group-hover:text-white',
+            )}
+          />
           {!collapsed && <span className="truncate">{label}</span>}
         </span>
         {!collapsed && (
@@ -2127,7 +2129,7 @@ function SidebarAccordion({ label, icon: Icon, isOpen, isActiveGroup = false, co
         )}
       </button>
       {isOpen && !collapsed && (
-        <div className="ml-6 mt-1 space-y-0.5 border-l border-white/10 pl-3">
+        <div className="ml-3.5 mt-1.5 space-y-1 rounded-xl border border-white/[0.06] bg-white/[0.03] p-1.5">
           {children}
         </div>
       )}
@@ -2140,15 +2142,17 @@ function SidebarGroupItem({ label, language = 'en', isActive, onClick }) {
     <button
       onClick={onClick}
       className={clsx(
-        'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-semibold transition-all',
+        'group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-semibold transition-all duration-150',
         isActive
-          ? 'bg-emerald-500/15 text-emerald-300'
-          : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-100',
+          ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-sm shadow-emerald-950/30'
+          : 'text-slate-300/80 hover:bg-white/[0.06] hover:text-white',
       )}
     >
       <span className={clsx(
         'h-1.5 w-1.5 shrink-0 rounded-full transition-all',
-        isActive ? 'scale-125 bg-emerald-400 shadow-xs shadow-emerald-400' : 'bg-slate-500',
+        isActive
+          ? 'scale-125 bg-white shadow-[0_0_6px_rgba(255,255,255,0.9)]'
+          : 'bg-slate-500 group-hover:bg-emerald-400',
       )} />
       <span className="truncate">{translate(language, label)}</span>
     </button>

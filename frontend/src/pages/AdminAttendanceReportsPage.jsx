@@ -11,6 +11,7 @@ import {
 import clsx from 'clsx'
 import { api } from '../services/api'
 import { EmptyState, FloatingSpinner } from '../components/shared/UI'
+import { ReportRecordCard, ResponsiveReportTable } from '../components/reports/ResponsiveReportTable'
 import AttendanceDetailSidebar from '../components/attendance/reports/AttendanceDetailSidebar'
 import EditAttendanceModal from '../components/attendance/EditAttendanceModal'
 import {
@@ -256,91 +257,152 @@ export default function AdminAttendanceReportsPage({ user, appData, isLoaded }) 
             <EmptyState title="No records" description="Adjust filters or date range." />
           ) : (
             <>
-              <div className="hidden overflow-x-auto lg:block">
-                <table className="w-full min-w-[1000px] text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950/50">
-                      {['Employee', 'Employee ID', 'Department', 'Date', 'Check In', 'Check Out', 'Working Hours', 'Late Check In', 'Status', 'Type', 'GPS', 'Photo', 'Action'].map((h) => (
-                        <th key={h} className="whitespace-nowrap px-4 py-3.5">{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {paged.map((row) => (
-                      <tr
-                        key={row.id}
-                        className={clsx(
-                          'cursor-pointer transition hover:bg-slate-50/80 dark:hover:bg-slate-800/40',
-                          detail?.id === row.id && 'bg-emerald-50/60 dark:bg-emerald-950/20',
-                        )}
-                        onClick={() => setDetail(row)}
-                      >
-                        <td className="px-4 py-3.5">
-                          <div className="flex items-center gap-3">
-                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700">{initials(row.employee_name)}</span>
-                            <div>
-                              <p className="font-semibold text-slate-900 dark:text-white">{row.employee_name}</p>
-                              <p className="text-xs text-slate-500">{row.position || '—'}</p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3.5 text-slate-500">{row.employee_code}</td>
-                        <td className="px-4 py-3.5">{row.department || '—'}</td>
-                        <td className="px-4 py-3.5">
-                          <p className="font-medium">{formatDateWithDay(row.attendance_date)}</p>
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <p className="font-semibold tabular-nums">{formatTime(row.check_in_at)}</p>
-                          {row.late_minutes > 0 ? (
-                            <p className="text-xs font-semibold text-rose-600">{formatLateDuration(row.late_minutes)}</p>
-                          ) : row.check_in_at ? (
-                            <p className="text-xs font-semibold text-emerald-600">On Time</p>
-                          ) : null}
-                        </td>
-                        <td className="px-4 py-3.5 tabular-nums font-medium">{formatTime(row.check_out_at)}</td>
-                        <td className="px-4 py-3.5 font-semibold">{formatWorkHours(row.work_minutes)}</td>
-                        <td className="px-4 py-3.5 font-semibold text-rose-600 tabular-nums">
-                          {row.late_minutes > 0 ? formatWorkHours(row.late_minutes) : '—'}
-                        </td>
-                        <td className="px-4 py-3.5"><StatusBadge status={row.display_status || row.status} /></td>
-                        <td className="px-4 py-3.5"><TypeBadge type={row.type} /></td>
-                        <td className="px-4 py-3.5">
-                          {row.gps_status === 'verified' ? (
-                            <CheckCircle2 size={18} className="text-emerald-500" aria-label="GPS verified" />
-                          ) : (
-                            <GpsBadge status={row.gps_status} />
-                          )}
-                        </td>
-                        <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
-                          <PhotoButton row={row} onView={setPhotoPreview} />
-                        </td>
-                        <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex gap-1">
-                            <ActionBtn icon={Eye} title="View" onClick={() => setDetail(row)} />
-                            {canEdit && <ActionBtn icon={Pencil} title="Edit" onClick={() => setEditing(row)} />}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Mobile cards */}
-              <div className="space-y-3 p-4 lg:hidden">
-                {paged.map((row) => (
-                  <button key={row.id} type="button" onClick={() => setDetail(row)} className="w-full rounded-xl border border-slate-200 p-4 text-left dark:border-slate-700">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-bold">{row.employee_name}</p>
-                        <p className="text-xs text-slate-500">{formatDateWithDay(row.attendance_date)}</p>
+              <ResponsiveReportTable
+                rows={paged}
+                minWidthClass="min-w-[740px] lg:min-w-[1040px]"
+                selectedRowKey={detail?.id}
+                onRowClick={(row) => setDetail(row)}
+                columns={[
+                  {
+                    key: 'employee',
+                    label: 'Employee',
+                    render: (row) => (
+                      <div className="flex items-center gap-3">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700">{initials(row.employee_name)}</span>
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-slate-900 dark:text-white">{row.employee_name}</p>
+                          <p className="truncate text-xs text-slate-500">{row.position || '—'}</p>
+                        </div>
                       </div>
-                      <StatusBadge status={row.display_status || row.status} />
-                    </div>
-                    <p className="mt-2 text-sm tabular-nums">{formatTime(row.check_in_at)} → {formatTime(row.check_out_at)}</p>
-                  </button>
-                ))}
-              </div>
+                    ),
+                  },
+                  {
+                    key: 'employee_id',
+                    label: 'Employee ID',
+                    nowrap: true,
+                    desktopOnly: true,
+                    render: (row) => <span className="text-slate-500">{row.employee_code}</span>,
+                  },
+                  {
+                    key: 'department',
+                    label: 'Department',
+                    desktopOnly: true,
+                    render: (row) => row.department || '—',
+                  },
+                  {
+                    key: 'date',
+                    label: 'Date',
+                    nowrap: true,
+                    render: (row) => <p className="font-medium">{formatDateWithDay(row.attendance_date)}</p>,
+                  },
+                  {
+                    key: 'check_in',
+                    label: 'Check In',
+                    nowrap: true,
+                    render: (row) => (
+                      <div>
+                        <p className="font-semibold tabular-nums">{formatTime(row.check_in_at)}</p>
+                        {row.late_minutes > 0 ? (
+                          <p className="text-xs font-semibold text-rose-600">{formatLateDuration(row.late_minutes)}</p>
+                        ) : row.check_in_at ? (
+                          <p className="text-xs font-semibold text-emerald-600">On Time</p>
+                        ) : null}
+                      </div>
+                    ),
+                  },
+                  {
+                    key: 'check_out',
+                    label: 'Check Out',
+                    nowrap: true,
+                    render: (row) => <span className="font-medium tabular-nums">{formatTime(row.check_out_at)}</span>,
+                  },
+                  {
+                    key: 'work_hours',
+                    label: 'Working Hours',
+                    nowrap: true,
+                    render: (row) => <span className="font-semibold">{formatWorkHours(row.work_minutes)}</span>,
+                  },
+                  {
+                    key: 'late',
+                    label: 'Late Check In',
+                    nowrap: true,
+                    desktopOnly: true,
+                    render: (row) => (
+                      <span className="font-semibold text-rose-600 tabular-nums">
+                        {row.late_minutes > 0 ? formatWorkHours(row.late_minutes) : '—'}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: 'status',
+                    label: 'Status',
+                    nowrap: true,
+                    render: (row) => <StatusBadge status={row.display_status || row.status} />,
+                  },
+                  {
+                    key: 'type',
+                    label: 'Type',
+                    nowrap: true,
+                    desktopOnly: true,
+                    render: (row) => <TypeBadge type={row.type} />,
+                  },
+                  {
+                    key: 'gps',
+                    label: 'GPS',
+                    nowrap: true,
+                    desktopOnly: true,
+                    render: (row) => row.gps_status === 'verified'
+                      ? <CheckCircle2 size={18} className="text-emerald-500" aria-label="GPS verified" />
+                      : <GpsBadge status={row.gps_status} />,
+                  },
+                  {
+                    key: 'photo',
+                    label: 'Photo',
+                    desktopOnly: true,
+                    render: (row) => (
+                      <div onClick={(e) => e.stopPropagation()}>
+                        <PhotoButton row={row} onView={setPhotoPreview} />
+                      </div>
+                    ),
+                  },
+                  {
+                    key: 'action',
+                    label: 'Action',
+                    nowrap: true,
+                    render: (row) => (
+                      <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+                        <ActionBtn icon={Eye} title="View" onClick={() => setDetail(row)} />
+                        {canEdit && <ActionBtn icon={Pencil} title="Edit" onClick={() => setEditing(row)} />}
+                      </div>
+                    ),
+                  },
+                ]}
+                renderMobileCard={(row) => (
+                  <ReportRecordCard
+                    title={row.employee_name}
+                    subtitle={`${row.employee_code || '—'} · ${formatDateWithDay(row.attendance_date)}`}
+                    avatar={<span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700">{initials(row.employee_name)}</span>}
+                    badge={<StatusBadge status={row.display_status || row.status} />}
+                    meta={[
+                      { label: 'Check In', value: formatTime(row.check_in_at) },
+                      { label: 'Check Out', value: formatTime(row.check_out_at) },
+                      { label: 'Working Hours', value: formatWorkHours(row.work_minutes) },
+                      { label: 'Late', value: row.late_minutes > 0 ? formatWorkHours(row.late_minutes) : '0m' },
+                    ]}
+                    actions={canEdit ? (
+                      <button
+                        type="button"
+                        onClick={() => setEditing(row)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+                      >
+                        <Pencil size={12} />
+                        Edit
+                      </button>
+                    ) : null}
+                    onDetails={() => setDetail(row)}
+                  />
+                )}
+              />
 
               <Pagination page={page} totalPages={totalPages} total={records.length} onPage={setPage} />
             </>

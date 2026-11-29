@@ -468,34 +468,38 @@ export default function EmployeeDashboardPage({ appData }) {
   }
 
   return (
-    <div className="employee-dashboard-print space-y-5 p-3 pb-24 sm:p-6 print:p-0">
+    <div className="employee-dashboard-print space-y-5 print:p-0">
       <div className="hidden border-b-2 border-slate-900 pb-3 print:block">
         <h1 className="text-2xl font-extrabold text-slate-950">Employee Attendance Dashboard</h1>
         <p className="mt-1 text-sm text-slate-600">
           Month: {appliedFilters.month || 'All months'} · Records: {totalRecords.toLocaleString()}
         </p>
       </div>
-      <header className="flex flex-wrap justify-end gap-4 print:hidden">
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={print} className="inline-flex h-10 items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-xs font-bold text-rose-600 shadow-sm dark:bg-slate-900"><FileText size={16} />Export PDF</button>
-          <button type="button" onClick={exportCsv} className="inline-flex h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 text-xs font-bold text-emerald-600 shadow-sm dark:bg-slate-900"><FileSpreadsheet size={16} />Export Excel</button>
-          <button type="button" onClick={print} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><Printer size={16} />Print</button>
-        </div>
-      </header>
 
-      <section className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 print:hidden">
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-7">
-          <FilterField label="Month"><input type="month" value={filters.month} onChange={(e) => update('month', e.target.value)} className={fieldClass} /></FilterField>
-          <FilterField label="Department"><select value={filters.department} onChange={(e) => update('department', e.target.value)} className={fieldClass}><option value="">All Departments</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></FilterField>
-          <FilterField label="Branch"><select value={filters.branch} onChange={(e) => update('branch', e.target.value)} className={fieldClass}><option value="">All Branches</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></FilterField>
-          <FilterField label="Employment Type"><select value={filters.employment} onChange={(e) => update('employment', e.target.value)} className={fieldClass}><option value="">All Types</option>{employmentTypes.map((type) => <option key={type} value={type}>{type.replaceAll('_', ' ')}</option>)}</select></FilterField>
-          <FilterField label="Work Schedule"><select value={filters.schedule} onChange={(e) => update('schedule', e.target.value)} className={fieldClass} disabled><option value="">Not available in report API</option></select></FilterField>
-          <FilterField label="Employee"><select value={filters.employee} onChange={(e) => update('employee', e.target.value)} className={fieldClass}><option value="">All Employees</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.full_name || [employee.first_name, employee.last_name].filter(Boolean).join(' ')}</option>)}</select></FilterField>
-          <div className="flex items-end">
-            <button type="button" onClick={reset} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300" title="Reset"><RotateCcw size={16} />Reset</button>
+      <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            {loading ? 'Loading attendance data…' : `Showing database records for ${appliedFilters.month || 'all months'}.`}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={print} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 text-xs font-bold text-rose-600 shadow-2xs transition hover:bg-rose-50 dark:border-rose-900/50 dark:bg-slate-900 dark:hover:bg-rose-950/30"><FileText size={14} />Export PDF</button>
+            <button type="button" onClick={exportCsv} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 text-xs font-bold text-emerald-600 shadow-2xs transition hover:bg-emerald-50 dark:border-emerald-900/50 dark:bg-slate-900 dark:hover:bg-emerald-950/30"><FileSpreadsheet size={14} />Export Excel</button>
+            <button type="button" onClick={print} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"><Printer size={14} />Print</button>
           </div>
         </div>
-        <p className="mt-3 text-[10px] font-semibold text-slate-400">{loading ? 'Loading attendance data…' : `Showing database records for ${appliedFilters.month || 'all months'}.`}</p>
+        <div className="p-4">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-7">
+            <FilterField label="Month"><input type="month" value={filters.month} onChange={(e) => update('month', e.target.value)} className={fieldClass} /></FilterField>
+            <FilterField label="Department"><select value={filters.department} onChange={(e) => update('department', e.target.value)} className={fieldClass}><option value="">All Departments</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></FilterField>
+            <FilterField label="Branch"><select value={filters.branch} onChange={(e) => update('branch', e.target.value)} className={fieldClass}><option value="">All Branches</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></FilterField>
+            <FilterField label="Employment Type"><select value={filters.employment} onChange={(e) => update('employment', e.target.value)} className={fieldClass}><option value="">All Types</option>{employmentTypes.map((type) => <option key={type} value={type}>{type.replaceAll('_', ' ')}</option>)}</select></FilterField>
+            <FilterField label="Work Schedule"><select value={filters.schedule} onChange={(e) => update('schedule', e.target.value)} className={fieldClass} disabled><option value="">Not available in report API</option></select></FilterField>
+            <FilterField label="Employee"><select value={filters.employee} onChange={(e) => update('employee', e.target.value)} className={fieldClass}><option value="">All Employees</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.full_name || [employee.first_name, employee.last_name].filter(Boolean).join(' ')}</option>)}</select></FilterField>
+            <div className="flex items-end">
+              <button type="button" onClick={reset} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300" title="Reset"><RotateCcw size={16} />Reset</button>
+            </div>
+          </div>
+        </div>
       </section>
 
       {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}

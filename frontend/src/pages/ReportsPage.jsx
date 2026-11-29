@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Download, FileText, Plus, Search } from 'lucide-react'
+import { Download, Plus, Search } from 'lucide-react'
 import clsx from 'clsx'
 import { api } from '../services/api'
-import { EmptyState, InfoCard, StatusPill } from '../components/shared/UI'
+import { InfoCard, StatusPill } from '../components/shared/UI'
+import { ReportDetailModal, ReportRecordCard, ResponsiveReportTable } from '../components/reports/ResponsiveReportTable'
 import { canAccess, employeeFullName, formatDate, formatTime, titleCase } from '../utils/format'
 
 const reportTypes = [
@@ -26,6 +27,7 @@ export default function ReportsPage({ appData, setModal, user }) {
   }, [])
   const [filters, setFilters] = useState({ month: currentMonth, date: '', type: '', status: '', search: '' })
   const [exporting, setExporting] = useState(false)
+  const [detailReport, setDetailReport] = useState(null)
 
   const canSubmitReport   = canAccess(user, ['reports.create'])
   const canExportReports  = canAccess(user, ['reports.export'])
@@ -173,7 +175,7 @@ export default function ReportsPage({ appData, setModal, user }) {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="border-b border-slate-200 p-5 dark:border-slate-800">
           <h3 className="text-lg font-bold text-slate-950 dark:text-white">Report Submissions</h3>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -181,45 +183,100 @@ export default function ReportsPage({ appData, setModal, user }) {
           </p>
         </div>
 
-        {filteredReports.length === 0 ? (
-          <EmptyState text="No reports found." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1100px] text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950 dark:text-slate-400">
-                <tr>
-                  {['Date', 'Employee', 'Type', 'Title / Content', 'Orders', 'Submitted', 'Status'].map((column) => (
-                    <th key={column} className="px-5 py-3">{column}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredReports.map((report) => (
-                  <tr key={report.id} className="align-top hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                    <td className="px-5 py-4 font-semibold text-slate-700 dark:text-slate-200">{formatDate(report.report_date)}</td>
-                    <td className="px-5 py-4">
-                      <p className="font-bold text-slate-900 dark:text-slate-100">{employeeFullName(report.employee)}</p>
-                      <p className="mt-0.5 text-xs text-slate-400">{report.employee?.employee_code || '-'}</p>
-                    </td>
-                    <td className="px-5 py-4">
-                      <span className={clsx('rounded-full px-3 py-1 text-xs font-bold', report.type === 'visit' ? 'bg-sky-100 text-sky-700' : 'bg-emerald-100 text-emerald-700')}>
-                        {titleCase(report.type)}
-                      </span>
-                    </td>
-                    <td className="max-w-[420px] px-5 py-4">
-                      <p className="font-bold text-slate-900 dark:text-slate-100">{report.title}</p>
-                      <p className="mt-1 line-clamp-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{report.content}</p>
-                    </td>
-                    <td className="px-5 py-4 font-bold text-slate-800 dark:text-slate-100">{Number(report.metrics?.orders_collected || 0)}</td>
-                    <td className="px-5 py-4 text-slate-500 dark:text-slate-400">{formatTime(report.submitted_at)}</td>
-                    <td className="px-5 py-4"><StatusPill status={titleCase(report.status)} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <ResponsiveReportTable
+          rows={filteredReports}
+          emptyTitle="No reports found."
+          minWidthClass="min-w-[760px] lg:min-w-[1060px]"
+          onRowClick={(report) => setDetailReport(report)}
+          columns={[
+            {
+              key: 'date',
+              label: 'Date',
+              nowrap: true,
+              render: (report) => <span className="font-semibold text-slate-700 dark:text-slate-200">{formatDate(report.report_date)}</span>,
+            },
+            {
+              key: 'employee',
+              label: 'Employee',
+              render: (report) => (
+                <div>
+                  <p className="font-bold text-slate-900 dark:text-slate-100">{employeeFullName(report.employee)}</p>
+                  <p className="mt-0.5 whitespace-nowrap text-xs text-slate-400">{report.employee?.employee_code || '-'}</p>
+                </div>
+              ),
+            },
+            {
+              key: 'type',
+              label: 'Type',
+              nowrap: true,
+              render: (report) => (
+                <span className={clsx('inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold', report.type === 'visit' ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300')}>
+                  {titleCase(report.type)}
+                </span>
+              ),
+            },
+            {
+              key: 'content',
+              label: 'Title / Content',
+              cellClass: 'max-w-[420px]',
+              render: (report) => (
+                <div>
+                  <p className="font-bold text-slate-900 dark:text-slate-100">{report.title}</p>
+                  <p className="mt-1 line-clamp-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{report.content}</p>
+                </div>
+              ),
+            },
+            {
+              key: 'orders',
+              label: 'Orders',
+              nowrap: true,
+              desktopOnly: true,
+              render: (report) => <span className="font-bold text-slate-800 dark:text-slate-100">{Number(report.metrics?.orders_collected || 0)}</span>,
+            },
+            {
+              key: 'submitted',
+              label: 'Submitted',
+              nowrap: true,
+              desktopOnly: true,
+              render: (report) => <span className="text-slate-500 dark:text-slate-400">{formatTime(report.submitted_at)}</span>,
+            },
+            {
+              key: 'status',
+              label: 'Status',
+              nowrap: true,
+              render: (report) => <StatusPill status={titleCase(report.status)} />,
+            },
+          ]}
+          renderMobileCard={(report) => (
+            <ReportRecordCard
+              title={report.title || 'Report'}
+              subtitle={`${employeeFullName(report.employee)} · ${formatDate(report.report_date)}`}
+              badge={<StatusPill status={titleCase(report.status)} />}
+              meta={[
+                { label: 'Type', value: titleCase(report.type) },
+                { label: 'Orders', value: Number(report.metrics?.orders_collected || 0) },
+                { label: 'Summary', value: report.content || '-', wide: true },
+              ]}
+              onDetails={() => setDetailReport(report)}
+            />
+          )}
+        />
       </div>
+
+      <ReportDetailModal
+        open={Boolean(detailReport)}
+        title={detailReport?.title || 'Report Details'}
+        subtitle={detailReport ? `${employeeFullName(detailReport.employee)} (${detailReport.employee?.employee_code || '-'})` : ''}
+        badge={detailReport ? <StatusPill status={titleCase(detailReport.status)} /> : null}
+        onClose={() => setDetailReport(null)}
+        fields={detailReport ? [
+          { label: 'Date', value: formatDate(detailReport.report_date) },
+          { label: 'Type', value: titleCase(detailReport.type) },
+          { label: 'Submitted At', value: formatTime(detailReport.submitted_at) },
+          { label: 'Orders Collected', value: Number(detailReport.metrics?.orders_collected || 0) },
+          { label: 'Content', value: detailReport.content || '-', wide: true },
+        ] : []}
+      />
     </div>
   )
 }

@@ -27,6 +27,7 @@ import {
 import clsx from 'clsx'
 import { userActivityService } from '../services/api'
 import { EmptyState, FloatingSpinner } from '../components/shared/UI'
+import { ReportRecordCard, ResponsiveReportTable } from '../components/reports/ResponsiveReportTable'
 
 const MODULE_OPTIONS = [
   { value: '', label: 'All Modules' },
@@ -498,169 +499,164 @@ export default function UserActivityPage() {
 
       {/* Main Activity Table */}
       <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50/75 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
-              <tr>
-                <th className="py-3 pl-4 pr-2 w-12 text-center">No.</th>
-                <th className="py-3 px-3">User</th>
-                <th className="py-3 px-3">Role</th>
-                <th className="py-3 px-3">Action</th>
-                <th className="py-3 px-3">Module</th>
-                <th className="py-3 px-3 min-w-[200px]">Description</th>
-                <th className="py-3 px-3">IP Address</th>
-                <th className="py-3 px-3">Device / Browser</th>
-                <th className="py-3 px-3">Date & Time</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 pl-2 pr-4 text-right">Details</th>
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
-              {loading ? (
-                <tr>
-                  <td colSpan="11" className="py-16 text-center text-slate-400">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <RefreshCw className="h-6 w-6 animate-spin text-violet-600" />
-                      <span className="text-xs font-medium">Loading audit logs...</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : activities.length === 0 ? (
-                <tr>
-                  <td colSpan="11" className="py-16 text-center text-slate-400">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <Activity className="h-8 w-8 text-slate-300 dark:text-slate-600" />
-                      <span className="text-sm font-semibold text-slate-600 dark:text-slate-400">
-                        No activity records found
-                      </span>
-                      <p className="text-xs text-slate-400">
-                        {hasActiveFilters ? 'Try adjusting your search filters.' : 'System activities will appear here as users perform actions.'}
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                activities.map((item, idx) => {
-                  const mod = formatModule(item.module)
-                  const st = formatStatus(item.status)
-                  const client = parseBrowserDevice(item.user_agent)
-                  const rowNumber = (page - 1) * perPage + idx + 1
-
-                  return (
-                    <tr
-                      key={item.id}
-                      className="group transition hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
-                    >
-                      {/* No. */}
-                      <td className="py-3 pl-4 pr-2 text-center font-mono text-[11px] text-slate-400">
-                        {rowNumber}
-                      </td>
-
-                      {/* User */}
-                      <td className="py-3 px-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                            {item.user ? (
-                              item.user.name.slice(0, 2).toUpperCase()
-                            ) : (
-                              <User className="h-3.5 w-3.5 text-slate-400" />
-                            )}
-                          </div>
-                          <div>
-                            <p className="font-semibold text-slate-900 dark:text-white">
-                              {item.user?.name || 'System / Guest'}
-                            </p>
-                            <p className="text-[11px] text-slate-400 font-mono">
-                              {item.user?.email || (item.user_id ? `User #${item.user_id}` : '-')}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Role */}
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                          {item.user?.role?.name || (item.user_id ? 'Standard' : 'System')}
-                        </span>
-                      </td>
-
-                      {/* Action */}
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className="font-mono text-[11px] font-medium text-slate-800 dark:text-slate-200">
-                          {item.action}
-                        </span>
-                      </td>
-
-                      {/* Module */}
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className={clsx(
-                          'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium',
-                          mod.color
-                        )}>
-                          {mod.label}
-                        </span>
-                      </td>
-
-                      {/* Description */}
-                      <td className="py-3 px-3">
-                        <p className="max-w-md truncate text-slate-600 dark:text-slate-300" title={item.description}>
-                          {item.description}
-                        </p>
-                      </td>
-
-                      {/* IP Address */}
-                      <td className="py-3 px-3 whitespace-nowrap font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                        {item.ip_address || '-'}
-                      </td>
-
-                      {/* Device / Browser */}
-                      <td className="py-3 px-3 whitespace-nowrap text-slate-500 dark:text-slate-400">
-                        <div className="flex items-center gap-1.5" title={item.user_agent}>
-                          {client.isMobile ? (
-                            <Smartphone className="h-3.5 w-3.5 text-slate-400" />
-                          ) : (
-                            <Laptop className="h-3.5 w-3.5 text-slate-400" />
-                          )}
-                          <span className="text-[11px]">
-                            {client.browser} · {client.device}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Date & Time */}
-                      <td className="py-3 px-3 whitespace-nowrap font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                        {item.created_at ? new Date(item.created_at).toLocaleString() : '-'}
-                      </td>
-
-                      {/* Status */}
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className={clsx(
-                          'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium',
-                          st.badge
-                        )}>
-                          <span className={clsx('h-1.5 w-1.5 rounded-full', st.dot)} />
-                          {st.label}
-                        </span>
-                      </td>
-
-                      {/* Details Button */}
-                      <td className="py-3 pl-2 pr-4 text-right">
-                        <button
-                          onClick={() => openDrawer(item)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 shadow-sm transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-violet-700 dark:hover:bg-violet-950/40 dark:hover:text-violet-300"
-                        >
-                          <Eye className="h-3 w-3" />
-                          <span>View</span>
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+        <ResponsiveReportTable
+          loading={loading}
+          loadingText="Loading audit logs..."
+          emptyTitle="No activity records found"
+          emptyDescription={hasActiveFilters ? 'Try adjusting your search filters.' : 'System activities will appear here as users perform actions.'}
+          rows={activities}
+          minWidthClass="min-w-[720px] lg:min-w-[1120px]"
+          onRowClick={(item) => openDrawer(item)}
+          columns={[
+            {
+              key: 'no',
+              label: 'No.',
+              align: 'center',
+              nowrap: true,
+              headerClass: 'w-12',
+              render: (_item, idx) => (
+                <span className="font-mono text-[11px] text-slate-400">{(page - 1) * perPage + idx + 1}</span>
+              ),
+            },
+            {
+              key: 'user',
+              label: 'User',
+              render: (item) => (
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    {item.user ? item.user.name.slice(0, 2).toUpperCase() : <User className="h-3.5 w-3.5 text-slate-400" />}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">{item.user?.name || 'System / Guest'}</p>
+                    <p className="truncate font-mono text-[11px] text-slate-400">{item.user?.email || (item.user_id ? `User #${item.user_id}` : '-')}</p>
+                  </div>
+                </div>
+              ),
+            },
+            {
+              key: 'role',
+              label: 'Role',
+              nowrap: true,
+              desktopOnly: true,
+              render: (item) => (
+                <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  {item.user?.role?.name || (item.user_id ? 'Standard' : 'System')}
+                </span>
+              ),
+            },
+            {
+              key: 'action',
+              label: 'Action',
+              nowrap: true,
+              render: (item) => <span className="font-mono text-[11px] font-medium text-slate-800 dark:text-slate-200">{item.action}</span>,
+            },
+            {
+              key: 'module',
+              label: 'Module',
+              nowrap: true,
+              render: (item) => {
+                const mod = formatModule(item.module)
+                return <span className={clsx('inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium', mod.color)}>{mod.label}</span>
+              },
+            },
+            {
+              key: 'description',
+              label: 'Description',
+              desktopOnly: true,
+              headerClass: 'min-w-[200px]',
+              render: (item) => <p className="max-w-md truncate text-xs text-slate-600 dark:text-slate-300" title={item.description}>{item.description}</p>,
+            },
+            {
+              key: 'ip',
+              label: 'IP Address',
+              nowrap: true,
+              desktopOnly: true,
+              render: (item) => <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{item.ip_address || '-'}</span>,
+            },
+            {
+              key: 'device',
+              label: 'Device / Browser',
+              nowrap: true,
+              desktopOnly: true,
+              render: (item) => {
+                const client = parseBrowserDevice(item.user_agent)
+                return (
+                  <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400" title={item.user_agent}>
+                    {client.isMobile ? <Smartphone className="h-3.5 w-3.5 text-slate-400" /> : <Laptop className="h-3.5 w-3.5 text-slate-400" />}
+                    <span className="text-[11px]">{client.browser} · {client.device}</span>
+                  </div>
+                )
+              },
+            },
+            {
+              key: 'created_at',
+              label: 'Date & Time',
+              nowrap: true,
+              render: (item) => (
+                <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  {item.created_at ? new Date(item.created_at).toLocaleString() : '-'}
+                </span>
+              ),
+            },
+            {
+              key: 'status',
+              label: 'Status',
+              nowrap: true,
+              render: (item) => {
+                const st = formatStatus(item.status)
+                return (
+                  <span className={clsx('inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium', st.badge)}>
+                    <span className={clsx('h-1.5 w-1.5 rounded-full', st.dot)} />
+                    {st.label}
+                  </span>
+                )
+              },
+            },
+            {
+              key: 'details',
+              label: 'Details',
+              align: 'right',
+              nowrap: true,
+              render: (item) => (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); openDrawer(item) }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 shadow-sm transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-violet-700 dark:hover:bg-violet-950/40 dark:hover:text-violet-300"
+                >
+                  <Eye className="h-3 w-3" />
+                  <span>View</span>
+                </button>
+              ),
+            },
+          ]}
+          renderMobileCard={(item) => {
+            const mod = formatModule(item.module)
+            const st = formatStatus(item.status)
+            return (
+              <ReportRecordCard
+                title={item.user?.name || 'System / Guest'}
+                subtitle={item.created_at ? new Date(item.created_at).toLocaleString() : '-'}
+                avatar={
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    {item.user ? item.user.name.slice(0, 2).toUpperCase() : <User className="h-4 w-4 text-slate-400" />}
+                  </div>
+                }
+                badge={
+                  <span className={clsx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium', st.badge)}>
+                    <span className={clsx('h-1.5 w-1.5 rounded-full', st.dot)} />
+                    {st.label}
+                  </span>
+                }
+                meta={[
+                  { label: 'Action', value: <span className="font-mono">{item.action}</span> },
+                  { label: 'Module', value: mod.label },
+                  { label: 'Description', value: item.description || '-', wide: true },
+                ]}
+                onDetails={() => openDrawer(item)}
+              />
+            )
+          }}
+        />
 
         {/* Pagination Bar */}
         <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/50 px-4 py-3 sm:flex-row dark:border-slate-800 dark:bg-slate-900/50">

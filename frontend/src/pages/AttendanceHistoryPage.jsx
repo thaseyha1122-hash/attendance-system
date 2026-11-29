@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  BarChart3, CalendarCheck, ChevronLeft, ChevronRight, Clock,
+  BarChart3, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Clock,
   Download, Eye, Image, ListFilter, LogOut, MapPin, Pencil, RefreshCw,
   Search, UserMinus, Users, X,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { api } from '../services/api'
-import { EmptyState } from '../components/shared/UI'
+import { ReportDetailModal, ReportRecordCard, ResponsiveReportTable } from '../components/reports/ResponsiveReportTable'
 import { attendanceLocationMapUrl, employeeFullName, initials } from '../utils/format'
 import EditAttendanceModal from '../components/attendance/EditAttendanceModal'
 import AdminAttendanceReportsPage from './AdminAttendanceReportsPage'
@@ -46,29 +46,62 @@ function localMonthString(value = new Date()) {
   return `${year}-${month}`
 }
 
+function shiftMonthString(monthStr, delta) {
+  const [y, m] = monthStr.split('-').map(Number)
+  const d = new Date(y, m - 1 + delta, 1)
+  return localMonthString(d)
+}
+
 export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMode = 'all', initialTab = 'daily' }) {
   const currentMonth = useMemo(() => localMonthString(), [])
+  const prevMonth = useMemo(() => shiftMonthString(currentMonth, -1), [currentMonth])
   const [activeTab, setActiveTab]         = useState(initialTab)
   const [rows, setRows]                   = useState([])
   const [loading, setLoading]             = useState(true)
-  const [month, setMonth]                 = useState(currentMonth)
-  const [date, setDate]                   = useState('')
+  const [period, setPeriod]               = useState('latest')
+  const [fromDate, setFromDate]           = useState(() => `${localMonthString()}-01`)
+  const [toDate, setToDate]               = useState(() => localDateString())
   const [department, setDept]             = useState('')
+  const [position, setPosition]           = useState('')
   const [branch, setBranch]               = useState('')
-  const [empSearch, setEmpSearch]         = useState('')
+  const [employeeId, setEmployeeId]       = useState('')
   const [status, setStatus]               = useState('')
   const [type, setType]                   = useState('')
   const [page, setPage]                   = useState(1)
   const [perPage, setPerPage]             = useState(100)
   const [editingAttendance, setEditing]   = useState(null)
   const [photoPreview, setPhotoPreview]   = useState(null)
+  const [detailItem, setDetailItem]       = useState(null)
+
+  const todayStr = localDateString()
+  const yesterdayStr = useMemo(() => {
+    const d = new Date()
+    d.setDate(d.getDate() - 1)
+    return localDateString(d)
+  }, [])
+  const singleDate = period === 'today'
+    ? todayStr
+    : period === 'yesterday'
+      ? yesterdayStr
+      : (period === 'custom' && fromDate && toDate && fromDate === toDate ? fromDate : '')
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
       const params = { per_page: 500 }
-      const effectiveDate = date || (status === 'absent' ? localDateString() : '')
-      if (effectiveDate) params.date = effectiveDate
+      const effectiveDate = singleDate || (status === 'absent' ? todayStr : '')
+      if (effectiveDate) {
+        params.date = effectiveDate
+      } else if (period === 'this') {
+        params.from = `${currentMonth}-01`
+        params.to = `${currentMonth}-31`
+      } else if (period === 'last') {
+        params.from = `${prevMonth}-01`
+        params.to = `${prevMonth}-31`
+      } else if (period === 'custom' && fromDate && toDate && toDate >= fromDate) {
+        params.from = fromDate
+        params.to = toDate
+      }
       // Absence is derived from employees who have no attendance record.
       // Load every record for the target date before calculating that list.
       if (status && status !== 'absent') params.status = status
@@ -80,7 +113,7 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
     } finally {
       setLoading(false)
     }
-  }, [date, status])
+  }, [singleDate, todayStr, status, period, currentMonth, prevMonth, fromDate, toDate])
 
   useEffect(() => {
     if (activeTab === 'daily') {
@@ -91,9 +124,10 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
   /* ── Derived filter options ───────────────────────────────────── */
   const employees    = appData?.employees || []
   const departments  = useMemo(() => [...new Set(employees.map((e) => e.department?.name).filter(Boolean))].sort(), [employees])
+  const positions    = useMemo(() => [...new Set(employees.map((e) => e.position?.name).filter(Boolean))].sort(),   [employees])
   const branches     = useMemo(() => [...new Set(employees.map((e) => e.branch?.name).filter(Boolean))].sort(),     [employees])
   const displayRows = useMemo(() => {
-    const targetAbsentDate = date || (status === 'absent' ? localDateString() : '')
+    const targetAbsentDate = singleDate || (status === 'absent' ? todayStr : '')
     const shouldAddAbsentRows = viewMode === 'all' && targetAbsentDate && (!status || status === 'absent')
 
     if (!shouldAddAbsentRows) return rows
@@ -124,29 +158,38 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
       }))
 
     return [...rows, ...syntheticAbsentRows]
-  }, [rows, employees, date, status, viewMode])
+  }, [rows, employees, singleDate, todayStr, status, viewMode])
 
-  /* ── Client-side filtering ────────────────────────────────────── */
+  /* ── Client-side filtering (sorted latest record first) ───────── */
   const filtered = useMemo(() => {
-    const q = empSearch.trim().toLowerCase()
-    return displayRows.filter((item) => {
-      if (viewMode === 'missing_checkout' && (!item.check_in_at || item.check_out_at || item.status === 'absent')) return false
-      if (!date && month) {
+    const targetMonth = period === 'this' ? currentMonth : period === 'last' ? prevMonth : ''
+    const hasCustomRange = period === 'custom' && fromDate && toDate && toDate >= fromDate
+
+    return displayRows
+      .filter((item) => {
+        if (viewMode === 'missing_checkout' && (!item.check_in_at || item.check_out_at || item.status === 'absent')) return false
         const itemDate = (item.attendance_date || item.date || item.check_in_at || item.created_at || '').slice(0, 10)
-        if (itemDate && !itemDate.startsWith(month)) return false
-      }
-      if (q) {
-        const name = employeeFullName(item.employee).toLowerCase()
-        const code = (item.employee?.employee_code || '').toLowerCase()
-        if (!name.includes(q) && !code.includes(q)) return false
-      }
-      if (department && item.employee?.department?.name !== department) return false
-      if (branch     && item.employee?.branch?.name     !== branch)     return false
-      if (type       && item.type !== type)                              return false
-      if (status === 'absent' && item.status !== 'absent')               return false
-      return true
-    })
-  }, [displayRows, empSearch, department, branch, type, status, viewMode, date, month])
+        if (singleDate) {
+          if (itemDate && itemDate !== singleDate) return false
+        } else if (hasCustomRange) {
+          if (itemDate && (itemDate < fromDate || itemDate > toDate)) return false
+        } else if (targetMonth) {
+          if (itemDate && !itemDate.startsWith(targetMonth)) return false
+        }
+        if (employeeId && String(item.employee_id ?? item.employee?.id) !== String(employeeId)) return false
+        if (department && item.employee?.department?.name !== department) return false
+        if (position   && item.employee?.position?.name   !== position)   return false
+        if (branch     && item.employee?.branch?.name     !== branch)     return false
+        if (type       && item.type !== type)                              return false
+        if (status === 'absent' && item.status !== 'absent')               return false
+        return true
+      })
+      .sort((a, b) => {
+        const ta = new Date(a.check_in_at || a.attendance_date || a.date || a.created_at || 0).getTime()
+        const tb = new Date(b.check_in_at || b.attendance_date || b.date || b.created_at || 0).getTime()
+        return tb - ta
+      })
+  }, [displayRows, employeeId, department, position, branch, type, status, viewMode, period, singleDate, currentMonth, prevMonth, fromDate, toDate])
 
   /* ── Stats (from displayed records) ──────────── */
   const stats = useMemo(() => {
@@ -173,11 +216,13 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
   const paginated   = filtered.slice((safePage - 1) * perPage, safePage * perPage)
 
   const reset = () => {
-    setMonth(currentMonth)
-    setDate('')
+    setPeriod('latest')
+    setFromDate(`${currentMonth}-01`)
+    setToDate(localDateString())
     setDept('')
+    setPosition('')
     setBranch('')
-    setEmpSearch('')
+    setEmployeeId('')
     setStatus('')
     setType('')
     setPage(1)
@@ -185,12 +230,13 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
 
   /* ── CSV export ───────────────────────────────────────────────── */
   const exportCsv = () => {
-    const headers = ['#', 'Code', 'Employee', 'Department', 'Check In', 'Check Out', 'Work Hours', 'Status', 'Type', 'Check In Location', 'Check Out Location']
+    const headers = ['#', 'Code', 'Employee', 'Department', 'Position', 'Check In', 'Check Out', 'Work Hours', 'Status', 'Type', 'Check In Location', 'Check Out Location']
     const csvData = filtered.map((item, i) => [
       i + 1,
       item.employee?.employee_code || '',
       employeeFullName(item.employee),
       item.employee?.department?.name || '',
+      item.employee?.position?.name || '',
       item.check_in_at  ? new Date(item.check_in_at).toLocaleString()  : '',
       item.check_out_at ? new Date(item.check_out_at).toLocaleString() : '',
       formatWorkHours(item.work_minutes),
@@ -202,7 +248,8 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
     const csv  = [headers, ...csvData].map((r) => r.map((v) => `"${v}"`).join(',')).join('\n')
     const blob = new Blob([csv], { type: 'text/csv' })
     const url  = URL.createObjectURL(blob)
-    const a    = Object.assign(document.createElement('a'), { href: url, download: date ? `attendance-${date}.csv` : 'attendance-records.csv' })
+    const exportLabel = singleDate || (period === 'custom' && fromDate && toDate ? `${fromDate}-to-${toDate}` : (period === 'last' ? prevMonth : period === 'this' ? currentMonth : 'latest'))
+    const a    = Object.assign(document.createElement('a'), { href: url, download: `attendance-${exportLabel}.csv` })
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -223,7 +270,7 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
             )}
           >
             <ListFilter size={16} />
-            Daily Log & Absent Check
+            Daily Attendance
           </button>
           <button
             type="button"
@@ -236,7 +283,7 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
             )}
           >
             <BarChart3 size={16} />
-            Range Analytics & Export
+            Attendance Reports
           </button>
         </div>
 
@@ -261,34 +308,92 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
       </div>
 
       {/* ── Filters ─────────────────────────────────────────────── */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        {/* Row 1 */}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-          {/* Month (Defaults to current month) */}
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-500 dark:text-slate-400">Month</label>
-            <input
-              type="month"
-              className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-              value={month}
-              onChange={(e) => { setMonth(e.target.value); setDate(''); setPage(1) }}
-            />
+      <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <ListFilter size={16} className="text-emerald-600" />
+            <span className="text-sm font-bold text-slate-900 dark:text-white">Filters</span>
+            {[period !== 'latest', department, position, branch, employeeId, status, type].filter(Boolean).length > 0 && (
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                {[period !== 'latest', department, position, branch, employeeId, status, type].filter(Boolean).length} active
+              </span>
+            )}
           </div>
-          {/* Date */}
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-500 dark:text-slate-400">Date</label>
-            <input
-              type="date"
-              className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-              value={date}
-              onChange={(e) => { setDate(e.target.value); setPage(1) }}
-            />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={reset}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <X size={13} />
+              Reset
+            </button>
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
+            >
+              <Download size={14} />
+              Export CSV
+            </button>
           </div>
+        </div>
+
+        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Period Date */}
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Period Date</label>
+            <select
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              value={period}
+              onChange={(e) => { setPeriod(e.target.value); setPage(1) }}
+            >
+              <option value="latest">Latest Data</option>
+              <option value="today">Today</option>
+              <option value="yesterday">Yesterday</option>
+              <option value="this">This Month</option>
+              <option value="last">Last Month</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+
+          {period === 'custom' && (
+            <>
+              <div>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">From Date</label>
+                <input
+                  type="date"
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  value={fromDate}
+                  max={toDate || undefined}
+                  onChange={(e) => { setFromDate(e.target.value); setPage(1) }}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">To Date</label>
+                <input
+                  type="date"
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  value={toDate}
+                  min={fromDate || undefined}
+                  onChange={(e) => { setToDate(e.target.value); setPage(1) }}
+                />
+              </div>
+            </>
+          )}
+
+          {/* Employee searchable dropdown */}
+          <EmployeeFilterDropdown
+            employees={employees}
+            value={employeeId}
+            onChange={(id) => { setEmployeeId(id); setPage(1) }}
+          />
+
           {/* Department */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-500 dark:text-slate-400">Department</label>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Department</label>
             <select
-              className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               value={department}
               onChange={(e) => { setDept(e.target.value); setPage(1) }}
             >
@@ -296,11 +401,25 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
               {departments.map((d) => <option key={d} value={d}>{d}</option>)}
             </select>
           </div>
+
+          {/* Position */}
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Position</label>
+            <select
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              value={position}
+              onChange={(e) => { setPosition(e.target.value); setPage(1) }}
+            >
+              <option value="">All Positions</option>
+              {positions.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+          </div>
+
           {/* Branch */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-500 dark:text-slate-400">Branch</label>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Branch</label>
             <select
-              className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               value={branch}
               onChange={(e) => { setBranch(e.target.value); setPage(1) }}
             >
@@ -308,24 +427,12 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
               {branches.map((b) => <option key={b} value={b}>{b}</option>)}
             </select>
           </div>
-          {/* Employee search */}
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-500 dark:text-slate-400">Employee</label>
-            <div className="relative">
-              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                placeholder="Search employee..."
-                value={empSearch}
-                onChange={(e) => { setEmpSearch(e.target.value); setPage(1) }}
-              />
-            </div>
-          </div>
+
           {/* Status */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-500 dark:text-slate-400">Status</label>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Status</label>
             <select
-              className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
             >
@@ -337,181 +444,227 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
               <option value="on_leave">On Leave</option>
             </select>
           </div>
-        </div>
 
-        {/* Row 2 */}
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-wrap items-end gap-3">
-            {/* Type */}
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-500 dark:text-slate-400">Attendance Type</label>
-              <select
-                className="h-11 rounded-lg border border-slate-200 bg-white px-3 pr-8 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                value={type}
-                onChange={(e) => { setType(e.target.value); setPage(1) }}
-              >
-                <option value="">All Types</option>
-                <option value="office">Office</option>
-                <option value="outdoor">Outdoor</option>
-              </select>
-            </div>
-            <button
-              onClick={reset}
-              className="h-11 rounded-lg border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+          {/* Attendance Type */}
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Attendance Type</label>
+            <select
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              value={type}
+              onChange={(e) => { setType(e.target.value); setPage(1) }}
             >
-              Reset
-            </button>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={exportCsv}
-              className="inline-flex h-11 items-center gap-2 rounded-lg border border-emerald-200 bg-white px-4 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-950 dark:text-emerald-400"
-            >
-              <Download size={15} />
-              Export CSV
-            </button>
+              <option value="">All Types</option>
+              <option value="office">Office</option>
+              <option value="outdoor">Outdoor</option>
+            </select>
           </div>
         </div>
       </div>
 
       {/* ── Table ───────────────────────────────────────────────── */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        {loading ? (
-          <div className="flex items-center justify-center py-20 text-sm text-slate-400">
-            <RefreshCw size={18} className="mr-2 animate-spin" /> Loading...
-          </div>
-        ) : filtered.length === 0 ? (
-          <EmptyState text="No attendance records found." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1380px] text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50/80 text-xs font-bold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
-                <tr>
-                  {['#', 'Employee', 'Department', 'Check In', 'Check Out', 'Working Hours', 'Status', 'Type', 'Check In Location', 'Check Out Location', 'Photo', 'Action'].map((col) => (
-                    <th key={col} className="px-4 py-4">{col}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {paginated.map((item, idx) => {
-                  const fullName   = employeeFullName(item.employee)
-                  const photo      = item.employee?.photo_url
-                  const statusInfo = STATUS_STYLE[item.status] || { label: item.status, dot: 'bg-slate-400', cls: 'bg-slate-100 text-slate-600' }
-                  const typeInfo   = TYPE_STYLE[item.type]     || { label: item.type,   cls: 'bg-slate-100 text-slate-600' }
-                  const rowNum     = (safePage - 1) * perPage + idx + 1
-                  const isLate     = item.status === 'late'
-                  const hasCheckIn = Boolean(item.check_in_at)
-                  const mapUrl     = attendanceLocationMapUrl(item, 'check_in')
-
-                  return (
-                    <tr key={item.id} className="transition hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
-                      {/* # */}
-                      <td className="px-4 py-4 text-slate-400">{rowNum}</td>
-
-                      {/* Employee */}
-                      <td className="px-4 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-100 text-xs font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-                            {photo ? <img src={photo} alt={fullName} className="h-full w-full object-cover" /> : initials(fullName)}
-                          </div>
-                          <div>
-                            <p className="font-semibold text-slate-900 dark:text-slate-100">{fullName || '–'}</p>
-                            <p className="text-[11px] text-slate-400">{item.employee?.employee_code || '–'}</p>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Department */}
-                      <td className="px-4 py-4 text-slate-600 dark:text-slate-300">{item.employee?.department?.name || '–'}</td>
-
-                      {/* Check In */}
-                      <td className="px-4 py-4">
-                        {item.synthetic_absent
-                          ? <AbsentDayCell date={item.attendance_date} />
-                          : <TimeCell datetime={item.check_in_at} isLate={isLate} />
-                        }
-                      </td>
-
-                      {/* Check Out */}
-                      <td className="px-4 py-4">
-                        {item.check_out_at
-                          ? <TimeCell datetime={item.check_out_at} isLate={false} />
-                          : (
-                            <div>
-                              <span className="text-slate-400">–</span>
-                              {hasCheckIn && <p className="text-[11px] text-amber-500">Not yet</p>}
-                            </div>
-                          )
-                        }
-                      </td>
-
-                      {/* Working Hours */}
-                      <td className="px-4 py-4 font-semibold text-slate-700 dark:text-slate-200">
-                        {item.work_minutes ? formatWorkHours(item.work_minutes) : '–'}
-                      </td>
-
-                      {/* Status */}
-                      <td className="px-4 py-4">
-                        <span className={clsx('inline-flex items-center rounded-full px-3 py-1 text-xs font-bold', statusInfo.cls)}>
-                          {statusInfo.label}
-                        </span>
-                      </td>
-
-                      {/* Type */}
-                      <td className="px-4 py-4">
-                        {item.type ? (
-                          <span className={clsx('inline-flex items-center rounded-full px-3 py-1 text-xs font-bold', typeInfo.cls)}>
-                            {typeInfo.label}
-                          </span>
-                        ) : '–'}
-                      </td>
-
-                      {/* Check In Location */}
-                      <td className="max-w-[160px] px-4 py-4">
-                        <LocationCell item={item} type="check_in" />
-                      </td>
-
-                      {/* Check Out Location */}
-                      <td className="max-w-[160px] px-4 py-4">
-                        <LocationCell item={item} type="check_out" />
-                      </td>
-
-                      {/* Photo */}
-                      <td className="px-4 py-4">
-                        <PhotoButton item={item} onView={setPhotoPreview} />
-                      </td>
-
-                      {/* Action */}
-                      <td className="px-4 py-4">
-                        <div className="flex items-center gap-1.5">
-                          {!item.synthetic_absent ? (
-                            <>
-                              <ActionBtn icon={Eye} label="View" tone="slate" onClick={() => {}} />
-                              <ActionBtn icon={Pencil} label="Edit" tone="sky" onClick={() => setEditing(item)} />
-                            </>
-                          ) : (
-                            <ActionBtn icon={Pencil} label="Edit" tone="sky" onClick={() => setEditing(item)} />
-                          )}
-                          {mapUrl && (
-                            <a
-                              href={mapUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="grid h-8 w-8 place-items-center rounded-lg border border-emerald-200 text-emerald-600 transition hover:bg-emerald-50 dark:border-emerald-900/60 dark:hover:bg-emerald-950/30"
-                              title="View on map"
-                            >
-                              <MapPin size={14} />
-                            </a>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <ResponsiveReportTable
+          loading={loading}
+          loadingText="Loading attendance history..."
+          emptyTitle="No attendance records found."
+          rows={paginated}
+          minWidthClass="min-w-[780px] lg:min-w-[1320px]"
+          onRowClick={(item) => setDetailItem(item)}
+          columns={[
+            {
+              key: 'no',
+              label: '#',
+              align: 'center',
+              nowrap: true,
+              render: (_item, idx) => <span className="text-slate-400">{(safePage - 1) * perPage + idx + 1}</span>,
+            },
+            {
+              key: 'employee',
+              label: 'Employee',
+              render: (item) => {
+                const fullName = employeeFullName(item.employee)
+                const photo = item.employee?.photo_url
+                return (
+                  <div className="flex items-center gap-3">
+                    <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-100 text-xs font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                      {photo ? <img src={photo} alt={fullName} className="h-full w-full object-cover" /> : initials(fullName)}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-slate-900 dark:text-slate-100">{fullName || '–'}</p>
+                      <p className="whitespace-nowrap text-[11px] text-slate-400">{item.employee?.employee_code || '–'}</p>
+                    </div>
+                  </div>
+                )
+              },
+            },
+            {
+              key: 'department',
+              label: 'Department',
+              desktopOnly: true,
+              render: (item) => <span className="text-slate-600 dark:text-slate-300">{item.employee?.department?.name || '–'}</span>,
+            },
+            {
+              key: 'position',
+              label: 'Position',
+              nowrap: true,
+              desktopOnly: true,
+              render: (item) => <span className="text-slate-600 dark:text-slate-300">{item.employee?.position?.name || '–'}</span>,
+            },
+            {
+              key: 'check_in',
+              label: 'Check In',
+              nowrap: true,
+              render: (item) =>
+                item.synthetic_absent
+                  ? <AbsentDayCell date={item.attendance_date} />
+                  : <TimeCell datetime={item.check_in_at} isLate={item.status === 'late'} />,
+            },
+            {
+              key: 'check_out',
+              label: 'Check Out',
+              nowrap: true,
+              render: (item) =>
+                item.check_out_at
+                  ? <TimeCell datetime={item.check_out_at} isLate={false} />
+                  : (
+                    <div>
+                      <span className="text-slate-400">–</span>
+                      {Boolean(item.check_in_at) && <p className="text-[11px] text-amber-500">Not yet</p>}
+                    </div>
+                  ),
+            },
+            {
+              key: 'work_hours',
+              label: 'Working Hours',
+              nowrap: true,
+              render: (item) => (
+                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                  {item.work_minutes ? formatWorkHours(item.work_minutes) : '–'}
+                </span>
+              ),
+            },
+            {
+              key: 'status',
+              label: 'Status',
+              nowrap: true,
+              render: (item) => {
+                const statusInfo = STATUS_STYLE[item.status] || { label: item.status, cls: 'bg-slate-100 text-slate-600' }
+                return (
+                  <span className={clsx('inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold', statusInfo.cls)}>
+                    {statusInfo.label}
+                  </span>
+                )
+              },
+            },
+            {
+              key: 'type',
+              label: 'Type',
+              nowrap: true,
+              desktopOnly: true,
+              render: (item) => {
+                const typeInfo = TYPE_STYLE[item.type] || { label: item.type, cls: 'bg-slate-100 text-slate-600' }
+                return item.type ? (
+                  <span className={clsx('inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold', typeInfo.cls)}>
+                    {typeInfo.label}
+                  </span>
+                ) : '–'
+              },
+            },
+            {
+              key: 'check_in_location',
+              label: 'Check In Location',
+              desktopOnly: true,
+              cellClass: 'max-w-[160px]',
+              render: (item) => <LocationCell item={item} type="check_in" />,
+            },
+            {
+              key: 'check_out_location',
+              label: 'Check Out Location',
+              desktopOnly: true,
+              cellClass: 'max-w-[160px]',
+              render: (item) => <LocationCell item={item} type="check_out" />,
+            },
+            {
+              key: 'photo',
+              label: 'Photo',
+              desktopOnly: true,
+              render: (item) => (
+                <div onClick={(e) => e.stopPropagation()}>
+                  <PhotoButton item={item} onView={setPhotoPreview} />
+                </div>
+              ),
+            },
+            {
+              key: 'action',
+              label: 'Action',
+              nowrap: true,
+              render: (item) => {
+                const mapUrl = attendanceLocationMapUrl(item, 'check_in')
+                return (
+                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    <ActionBtn icon={Eye} label="View" tone="slate" onClick={() => setDetailItem(item)} />
+                    <ActionBtn icon={Pencil} label="Edit" tone="sky" onClick={() => setEditing(item)} />
+                    {mapUrl && (
+                      <a
+                        href={mapUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="grid h-8 w-8 place-items-center rounded-lg border border-emerald-200 text-emerald-600 transition hover:bg-emerald-50 dark:border-emerald-900/60 dark:hover:bg-emerald-950/30"
+                        title="View on map"
+                      >
+                        <MapPin size={14} />
+                      </a>
+                    )}
+                  </div>
+                )
+              },
+            },
+          ]}
+          renderMobileCard={(item) => {
+            const fullName = employeeFullName(item.employee)
+            const photo = item.employee?.photo_url
+            const statusInfo = STATUS_STYLE[item.status] || { label: item.status, cls: 'bg-slate-100 text-slate-600' }
+            const checkInStr = item.check_in_at
+              ? new Date(item.check_in_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+              : '–'
+            const checkOutStr = item.check_out_at
+              ? new Date(item.check_out_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+              : (item.check_in_at ? 'Not yet' : '–')
+            return (
+              <ReportRecordCard
+                title={fullName || '–'}
+                subtitle={`${item.employee?.employee_code || '–'} · ${item.employee?.position?.name || item.employee?.department?.name || '–'}`}
+                avatar={
+                  <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-100 text-xs font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                    {photo ? <img src={photo} alt={fullName} className="h-full w-full object-cover" /> : initials(fullName)}
+                  </div>
+                }
+                badge={
+                  <span className={clsx('inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold', statusInfo.cls)}>
+                    {statusInfo.label}
+                  </span>
+                }
+                meta={[
+                  { label: 'Check In', value: item.synthetic_absent ? item.attendance_date : checkInStr },
+                  { label: 'Check Out', value: checkOutStr },
+                  { label: 'Working Hours', value: item.work_minutes ? formatWorkHours(item.work_minutes) : '–' },
+                  { label: 'Type', value: item.type ? (TYPE_STYLE[item.type]?.label || item.type) : '–' },
+                ]}
+                actions={
+                  <button
+                    type="button"
+                    onClick={() => setEditing(item)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700 dark:border-sky-900/50 dark:bg-sky-950/30 dark:text-sky-300"
+                  >
+                    <Pencil size={12} />
+                    Edit
+                  </button>
+                }
+                onDetails={() => setDetailItem(item)}
+              />
+            )
+          }}
+        />
 
         {/* ── Footer / Pagination ───────────────────────────────── */}
         {!loading && filtered.length > 0 && (
@@ -546,6 +699,39 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
       {photoPreview && (
         <PhotoPreviewModal preview={photoPreview} onClose={() => setPhotoPreview(null)} />
       )}
+
+      <ReportDetailModal
+        open={Boolean(detailItem)}
+        title={detailItem ? (employeeFullName(detailItem.employee) || 'Attendance Detail') : ''}
+        subtitle={detailItem ? `${detailItem.employee?.employee_code || '–'} · ${detailItem.employee?.department?.name || '–'}` : ''}
+        badge={detailItem ? (
+          <span className={clsx('inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold', (STATUS_STYLE[detailItem.status] || {}).cls || 'bg-slate-100 text-slate-600')}>
+            {(STATUS_STYLE[detailItem.status] || {}).label || detailItem.status}
+          </span>
+        ) : null}
+        onClose={() => setDetailItem(null)}
+        fields={detailItem ? [
+          { label: 'Date', value: detailItem.attendance_date || '–' },
+          { label: 'Position', value: detailItem.employee?.position?.name || '–' },
+          { label: 'Type', value: detailItem.type ? (TYPE_STYLE[detailItem.type]?.label || detailItem.type) : '–' },
+          { label: 'Check In', value: detailItem.check_in_at ? <TimeCell datetime={detailItem.check_in_at} isLate={detailItem.status === 'late'} /> : '–' },
+          { label: 'Check Out', value: detailItem.check_out_at ? <TimeCell datetime={detailItem.check_out_at} isLate={false} /> : '–' },
+          { label: 'Working Hours', value: detailItem.work_minutes ? formatWorkHours(detailItem.work_minutes) : '–' },
+          { label: 'Late Minutes', value: detailItem.late_minutes > 0 ? `${detailItem.late_minutes} min` : '0 min' },
+          { label: 'Check In Location', value: <LocationCell item={detailItem} type="check_in" />, wide: true },
+          { label: 'Check Out Location', value: <LocationCell item={detailItem} type="check_out" />, wide: true },
+          { label: 'Photo', value: <PhotoButton item={detailItem} onView={setPhotoPreview} /> },
+        ] : []}
+        footer={detailItem ? (
+          <button
+            type="button"
+            onClick={() => { const row = detailItem; setDetailItem(null); setEditing(row) }}
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700"
+          >
+            <Pencil size={14} /> Edit Attendance
+          </button>
+        ) : null}
+      />
         </>
       )}
     </div>
@@ -553,6 +739,118 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
 }
 
 /* ── Sub-components ──────────────────────────────────────────────── */
+
+function EmployeeFilterDropdown({ employees = [], value, onChange }) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+
+  const selected = useMemo(
+    () => employees.find((e) => String(e.id) === String(value)) || null,
+    [employees, value],
+  )
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return employees
+    return employees.filter((e) => {
+      const name = employeeFullName(e).toLowerCase()
+      const code = (e.employee_code || '').toLowerCase()
+      return name.includes(q) || code.includes(q)
+    })
+  }, [employees, query])
+
+  const pick = (id) => {
+    onChange(id)
+    setOpen(false)
+    setQuery('')
+  }
+
+  return (
+    <div className="relative">
+      <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Employee</label>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-left text-sm font-medium text-slate-800 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span className="truncate">
+          {selected ? `${employeeFullName(selected)}${selected.employee_code ? ` (${selected.employee_code})` : ''}` : 'All Employees'}
+        </span>
+        <span className="flex shrink-0 items-center gap-1">
+          {selected && (
+            <span
+              role="button"
+              tabIndex={-1}
+              aria-label="Clear employee"
+              onClick={(e) => { e.stopPropagation(); pick('') }}
+              className="rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-800"
+            >
+              <X size={13} />
+            </span>
+          )}
+          <ChevronDown size={15} className={clsx('text-slate-400 transition', open && 'rotate-180')} />
+        </span>
+      </button>
+
+      {open && (
+        <>
+          <button type="button" aria-label="Close" className="fixed inset-0 z-30 cursor-default" onClick={() => setOpen(false)} />
+          <div className="absolute left-0 right-0 top-[calc(100%+0.4rem)] z-40 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
+            <div className="border-b border-slate-100 p-2 dark:border-slate-800">
+              <div className="relative">
+                <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search name or ID..."
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs font-medium text-slate-800 outline-none focus:border-emerald-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                />
+              </div>
+            </div>
+            <div className="max-h-56 overflow-y-auto p-1" role="listbox">
+              <button
+                type="button"
+                onClick={() => pick('')}
+                className={clsx(
+                  'flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition',
+                  !value ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800',
+                )}
+              >
+                <span>All Employees</span>
+                {!value && <Check size={14} />}
+              </button>
+              {matches.length === 0 ? (
+                <p className="px-3 py-4 text-center text-xs text-slate-400">No employees found</p>
+              ) : (
+                matches.map((emp) => {
+                  const active = String(emp.id) === String(value)
+                  return (
+                    <button
+                      key={emp.id}
+                      type="button"
+                      onClick={() => pick(String(emp.id))}
+                      className={clsx(
+                        'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition',
+                        active ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800',
+                      )}
+                    >
+                      <span className="truncate">{employeeFullName(emp)}</span>
+                      <span className="shrink-0 font-mono text-[11px] text-slate-400">{emp.employee_code || ''}</span>
+                    </button>
+                  )
+                })
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
 
 function StatCard({ label, value, pct, icon: Icon, tone }) {
   const tones = {

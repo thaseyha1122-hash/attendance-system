@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarDays, Clock, Download, ExternalLink, Hotel, MapPin, Navigation, Search, Utensils } from 'lucide-react'
-import { EmptyState, InfoCard, StatusPill } from '../components/shared/UI'
+import { InfoCard, StatusPill } from '../components/shared/UI'
+import { ReportDetailModal, ReportRecordCard, ResponsiveReportTable } from '../components/reports/ResponsiveReportTable'
 import { employeeFullName, formatDate, formatTime, titleCase } from '../utils/format'
 
 const configs = {
@@ -113,6 +114,7 @@ export default function ActivityReportPage({ appData, type = 'place' }) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
   }, [])
   const [filters, setFilters] = useState({ month: currentMonth, date: '', search: '' })
+  const [detailRow, setDetailRow] = useState(null)
   const records = config.records(appData)
 
   const filteredRecords = useMemo(() => {
@@ -197,30 +199,82 @@ export default function ActivityReportPage({ appData, type = 'place' }) {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        {filteredRecords.length === 0 ? (
-          <EmptyState text={config.empty} />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950 dark:text-slate-400">
-                <tr>
-                  {config.columns.map((column) => <th key={column} className="px-5 py-3">{column}</th>)}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredRecords.map((row, rowIndex) => (
-                  <tr key={row.id} className="align-top hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                    {config.cells(row, rowIndex).map((cell, index) => (
-                      <td key={index} className="px-5 py-4 text-slate-700 dark:text-slate-200">{cell}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <ResponsiveReportTable
+          rows={filteredRecords}
+          emptyTitle={config.empty}
+          minWidthClass={type === 'hotel' ? 'min-w-[820px] lg:min-w-[1280px]' : 'min-w-[720px] lg:min-w-[980px]'}
+          onRowClick={(row) => setDetailRow(row)}
+          columns={config.columns.map((column, colIndex) => ({
+            key: column,
+            label: column,
+            nowrap: ['No', 'Date', 'Time', 'Duration', 'Status', 'Total KM', 'Car KM (In)', 'Car KM (Out)', 'Meal'].includes(column),
+            desktopOnly: ['Map Record', 'Photo', 'Photo (In)', 'Photo (Out)', 'Car KM (In)', 'Car KM (Out)', 'Location (Check-Out)', 'Note'].includes(column),
+            render: (row, rowIndex) => config.cells(row, rowIndex)[colIndex],
+          }))}
+          renderMobileCard={(row, rowIndex) => {
+            const cells = config.cells(row, rowIndex)
+            const empName = employeeFullName(row.employee)
+            const empCode = row.employee?.employee_code || '-'
+            if (type === 'meal') {
+              return (
+                <ReportRecordCard
+                  title={empName}
+                  subtitle={`${empCode} · ${titleCase(row.meal_type)}`}
+                  badge={<StatusPill status="Recorded" />}
+                  meta={[
+                    { label: 'Date', value: formatDate(row.recorded_at) },
+                    { label: 'Time', value: formatTime(row.recorded_at) },
+                    { label: 'Location', value: row.address || row.notes || '-', wide: true },
+                  ]}
+                  onDetails={() => setDetailRow(row)}
+                />
+              )
+            }
+            if (type === 'hotel') {
+              return (
+                <ReportRecordCard
+                  title={empName}
+                  subtitle={empCode}
+                  badge={<StatusPill status={row.status === 'completed' ? 'Completed' : 'Checked-In'} />}
+                  meta={[
+                    { label: 'Check-In', value: `${formatDate(row.check_in_at)} ${formatTime(row.check_in_at)}` },
+                    { label: 'Check-Out', value: row.check_out_at ? `${formatDate(row.check_out_at)} ${formatTime(row.check_out_at)}` : '-' },
+                    { label: 'Total KM', value: row.total_km ?? '-' },
+                    { label: 'Location', value: row.check_in_address || '-' },
+                  ]}
+                  onDetails={() => setDetailRow(row)}
+                />
+              )
+            }
+            return (
+              <ReportRecordCard
+                title={empName}
+                subtitle={`${empCode} · ${formatDate(row.started_at)}`}
+                badge={cells[6]}
+                meta={[
+                  { label: 'Start Place', value: row.start_address || '-' },
+                  { label: 'Duration', value: formatDuration(row.duration_minutes) },
+                  { label: 'End / Live', value: (row.status === 'open' ? row.start_address : row.end_address) || '-', wide: true },
+                ]}
+                onDetails={() => setDetailRow(row)}
+              />
+            )
+          }}
+        />
       </div>
+
+      <ReportDetailModal
+        open={Boolean(detailRow)}
+        title={detailRow ? employeeFullName(detailRow.employee) : ''}
+        subtitle={detailRow ? `${detailRow.employee?.employee_code || '-'} · ${config.title}` : ''}
+        onClose={() => setDetailRow(null)}
+        fields={detailRow ? config.columns.map((column, i) => ({
+          label: column,
+          value: config.cells(detailRow, 0)[i],
+          wide: ['Start Place', 'End / Live Location', 'Location', 'Location (Check-In)', 'Location (Check-Out)', 'Note'].includes(column),
+        })).filter((f) => f.label !== 'No' && f.label !== 'Employee') : []}
+      />
     </div>
   )
 }

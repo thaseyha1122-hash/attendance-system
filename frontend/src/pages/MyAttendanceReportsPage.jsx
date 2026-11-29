@@ -228,11 +228,18 @@ export default function MyAttendanceReportsPage({ user, openPermissionRequest })
           records={records}
           allRecords={data.records || []}
           loading={loading}
-          month={month}
+          month={viewMonth}
+          period={period}
+          customFrom={customFrom}
+          customTo={customTo}
+          monthRange={monthRange}
           status={status}
           type={type}
           branch={branch}
-          onMonthChange={setMonth}
+          onMonthChange={changeViewMonth}
+          onPeriodChange={changePeriod}
+          onCustomFromChange={setCustomFrom}
+          onCustomToChange={setCustomTo}
           onStatusChange={setStatus}
           onTypeChange={setType}
           onBranchChange={setBranch}
@@ -392,7 +399,7 @@ function MobileFilters({
         </button>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <MobileFilterField label="Date">
+        <MobileFilterField label="Period Date">
           <select className={field} value={period} onChange={(event) => onPeriodChange(event.target.value)}>
             <option value="this">This Month</option>
             <option value="last">Last Month</option>

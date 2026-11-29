@@ -33,9 +33,9 @@ const STATUS_BADGE = {
 }
 
 const inputCls =
-  'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none ' +
+  'h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-900 outline-none ' +
   'transition placeholder:text-slate-400 ' +
-  'focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 ' +
+  'focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 ' +
   'dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-600'
 
 // ── Main component ────────────────────────────────────────────────────────────
@@ -59,6 +59,7 @@ export default function EditAttendanceModal({ attendance, onClose, onSaved, isLo
   const [deductionReason, setDeductionReason] = useState(attendance?.deduction_reason || '')
   const [reason,      setReason]      = useState('')
   const [attachments, setAttachments] = useState([])
+  const [activeTab,   setActiveTab]   = useState('edit')
   const [saving,      setSaving]      = useState(false)
   const [error,       setError]       = useState('')
 
@@ -167,394 +168,349 @@ export default function EditAttendanceModal({ attendance, onClose, onSaved, isLo
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-950/70 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-      <div className="flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl dark:bg-slate-900 sm:h-auto sm:max-h-[92vh] sm:max-w-4xl sm:rounded-2xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
+      <div className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200/80 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:max-w-3xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
 
         {/* ── Modal header ── */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800 sm:px-5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
           <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 place-items-center rounded-lg bg-emerald-100 dark:bg-emerald-900/30">
-              <Clock size={18} className="text-emerald-600 dark:text-emerald-400" />
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
+              <Clock size={19} />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">Edit Attendance</h2>
-              <p className="truncate text-xs text-slate-500 dark:text-slate-400">All changes are permanently logged</p>
+              <h2 className="text-base font-extrabold tracking-tight text-slate-950 dark:text-white">Edit Attendance</h2>
+              <p className="truncate text-xs text-slate-500 dark:text-slate-400">Update check-in, status, or deduction with audit log</p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="grid h-9 w-9 place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            aria-label="Close"
           >
-            <X size={17} />
+            <X size={18} />
           </button>
         </div>
 
         {/* ── Scrollable body ── */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+        <div className="flex-1 overflow-y-auto px-5 py-4">
 
-          {/* Employee card */}
-          <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50 sm:flex-row sm:items-center">
-            <div className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-base font-bold text-white ring-2 ring-white dark:ring-slate-700">
+          {/* Employee summary card */}
+          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-gradient-to-r from-slate-50 to-white p-3.5 dark:border-slate-800 dark:from-slate-800/60 dark:to-slate-900 sm:flex-row sm:items-center">
+            <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-base font-bold text-white ring-2 ring-white dark:ring-slate-800">
               {employee.photo_url
                 ? <img src={employee.photo_url} alt={employeeName} className="h-full w-full object-cover" />
                 : initials(employeeName)}
-              <span className="absolute bottom-0.5 right-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-400 dark:border-slate-700" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="font-bold text-slate-900 dark:text-white">{employeeName}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{employee.employee_id || 'EMP-???'}</p>
-              <p className="text-xs text-slate-400 dark:text-slate-500">{employee.department?.name || '-'}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="truncate font-bold text-slate-950 dark:text-white">{employeeName}</p>
+                <span className={clsx('rounded-full px-2.5 py-0.5 text-[11px] font-bold', STATUS_BADGE[status] || 'bg-slate-100 text-slate-600')}>
+                  {titleCase(status)}
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                {[employee.employee_code || employee.employee_id, employee.department?.name, employee.position?.name].filter(Boolean).join(' · ') || '—'}
+              </p>
             </div>
             <div className="shrink-0 text-left sm:text-right">
-              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Attendance Date</p>
-              <p className="mt-0.5 text-sm font-bold text-slate-800 dark:text-slate-200">
-                {date ? new Date(date + 'T00:00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : '—'}
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Date & Hours</p>
+              <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-800 dark:text-slate-100">
+                {date ? new Date(date + 'T00:00:00').toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
+                <span className="ml-2 text-emerald-600 dark:text-emerald-400">{workingHours}</span>
               </p>
-              <span className={clsx('mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold', STATUS_BADGE[status] || 'bg-slate-100 text-slate-600')}>
-                {titleCase(status)}
-              </span>
             </div>
           </div>
 
-          {/* ── Attendance Information ── */}
-          <ModalSection title="Attendance Information" icon={Calendar}>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {/* Tabs */}
+          <div className="mt-4 inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+            {[
+              ['edit', 'Edit Details', Calendar],
+              ['verification', `GPS & History (${history.length})`, MapPin],
+            ].map(([key, label, TabIcon]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setActiveTab(key)}
+                className={clsx(
+                  'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition',
+                  activeTab === key
+                    ? 'bg-white text-emerald-700 shadow-xs dark:bg-slate-900 dark:text-emerald-400'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
+                )}
+              >
+                <TabIcon size={14} />
+                {label}
+              </button>
+            ))}
+          </div>
 
-              <Field label="Attendance Date" required>
-                <div className="relative">
-                  <input
-                    ref={dateInputRef}
-                    type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    className={clsx(inputCls, 'pr-11')}
-                  />
-                  <button
-                    type="button"
-                    onClick={openDatePicker}
-                    className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-emerald-600 dark:text-slate-400 dark:hover:bg-slate-800"
-                    aria-label="Open attendance date picker"
-                  >
-                    <Calendar size={16} />
-                  </button>
-                </div>
-              </Field>
-
-              <Field label="Working Hours">
-                <div className={clsx(inputCls, 'flex cursor-default items-center gap-2 bg-emerald-50 dark:bg-emerald-900/10')}>
-                  <Clock size={14} className="shrink-0 text-emerald-500" />
-                  <span className="font-bold text-emerald-700 dark:text-emerald-400">{workingHours}</span>
-                  <span className="ml-auto text-[10px] text-slate-400">auto</span>
-                </div>
-              </Field>
-
-              <Field label="Check In Time" required>
-                <div className="relative">
-                  <input
-                    ref={checkInInputRef}
-                    type="time"
-                    value={checkIn}
-                    onChange={(e) => setCheckIn(e.target.value)}
-                    className={clsx(inputCls, 'pr-11')}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => openInputPicker(checkInInputRef.current)}
-                    className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-emerald-600 dark:text-slate-400 dark:hover:bg-slate-800"
-                    aria-label="Open check in time picker"
-                  >
-                    <Clock size={16} />
-                  </button>
-                </div>
-              </Field>
-
-              <Field label="Check Out Time">
-                <div className="relative">
-                  <input
-                    ref={checkOutInputRef}
-                    type="time"
-                    value={checkOut}
-                    onChange={(e) => setCheckOut(e.target.value)}
-                    className={clsx(inputCls, 'pr-11')}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => openInputPicker(checkOutInputRef.current)}
-                    className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-emerald-600 dark:text-slate-400 dark:hover:bg-slate-800"
-                    aria-label="Open check out time picker"
-                  >
-                    <Clock size={16} />
-                  </button>
-                </div>
-              </Field>
-
-              <Field label="Attendance Status" required>
-                <div className="relative">
-                  <select
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                    className={clsx(inputCls, 'appearance-none pr-8')}
-                  >
-                    {STATUS_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
-                  <span className={clsx('pointer-events-none absolute right-3 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full', {
-                    'bg-emerald-500': status === 'present',
-                    'bg-amber-500':   status === 'late',
-                    'bg-red-500':     status === 'absent',
-                    'bg-blue-500':    status === 'leave',
-                    'bg-violet-500':  status === 'missing_checkout',
-                  })} />
-                </div>
-              </Field>
-
-              <Field label="Attendance Type" required>
-                <select
-                  value={type}
-                  onChange={(e) => setType(e.target.value)}
-                  className={clsx(inputCls, 'appearance-none')}
-                >
-                  {TYPE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
-              </Field>
-
-              <Field label="Deduction Amount">
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={deductionAmount}
-                  onChange={(e) => setDeductionAmount(e.target.value)}
-                  className={inputCls}
-                  placeholder="0.00"
-                />
-              </Field>
-
-              <Field label="Deduction Reason">
-                <input
-                  type="text"
-                  value={deductionReason}
-                  onChange={(e) => setDeductionReason(e.target.value)}
-                  className={inputCls}
-                  placeholder="Reason for deduction"
-                />
-              </Field>
-
-            </div>
-          </ModalSection>
-
-          {/* ── GPS & Verification ── */}
-          <ModalSection title="GPS & Verification" icon={MapPin}>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <GpsCard
-                icon={MapPin}
-                label="GPS Status"
-                value={hasGps ? 'Verified' : 'Not Available'}
-                sub={hasGps ? `±${attendance?.check_in_accuracy ?? '?'} m accuracy` : 'No GPS data recorded'}
-                color={hasGps ? 'emerald' : 'slate'}
-              />
-              <GpsCard
-                icon={Building2}
-                label="Distance from Office"
-                value={attendance?.check_in_distance != null ? `${attendance.check_in_distance} m` : '—'}
-                sub={attendance?.branch?.name || 'Main Office'}
-                color="blue"
-              />
-            </div>
-
-            {hasGps && (
-              <div className="mt-3 flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-slate-800">
-                <MapPin size={12} className="shrink-0 text-slate-400" />
-                <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                  {Number(lat).toFixed(6)}, {Number(lng).toFixed(6)}
-                </span>
-              </div>
-            )}
-
-            {/* Mini map */}
-            <div className="mt-3 h-32 overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-br from-emerald-50 to-blue-50 dark:border-slate-700 dark:from-slate-800 dark:to-slate-850 sm:h-36">
-              {isLoaded && hasGps && import.meta.env.VITE_GOOGLE_MAPS_API_KEY ? (
-                <GoogleMap
-                  mapContainerClassName="h-full w-full"
-                  center={mapCenter}
-                  zoom={15}
-                  options={{ disableDefaultUI: true, gestureHandling: 'none' }}
-                >
-                  <MarkerF position={mapCenter} />
-                </GoogleMap>
-              ) : (
-                <div className="flex h-full flex-col items-center justify-center gap-2 text-slate-400">
-                  <MapPin size={26} className="text-emerald-400" />
-                  <p className="text-xs font-semibold">
-                    {hasGps
-                      ? `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`
-                      : 'No GPS coordinates recorded'}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Selfie proof */}
-            {attendance?.photo_url && (
-              <div className="mt-3">
-                <p className="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">Selfie Proof</p>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                  <img
-                    src={attendance.photo_url}
-                    alt="Check-in selfie"
-                    className="h-16 w-16 rounded-xl border border-slate-200 object-cover shadow-sm dark:border-slate-700"
-                  />
-                  <div className="flex-1 rounded-lg bg-emerald-50 px-3 py-2.5 dark:bg-emerald-900/20">
-                    <div className="flex items-center gap-1.5">
-                      <Camera size={12} className="text-emerald-600" />
-                      <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">Face Verified</p>
+          {activeTab === 'edit' ? (
+            <>
+              {/* ── Attendance Information ── */}
+              <ModalSection title="Attendance Information" icon={Calendar}>
+                <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                  <Field label="Attendance Date" required>
+                    <div className="relative">
+                      <input
+                        ref={dateInputRef}
+                        type="date"
+                        value={date}
+                        onChange={(e) => setDate(e.target.value)}
+                        className={clsx(inputCls, 'pr-10')}
+                      />
+                      <button
+                        type="button"
+                        onClick={openDatePicker}
+                        className="absolute right-1.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-emerald-600 dark:hover:bg-slate-800"
+                        aria-label="Open attendance date picker"
+                      >
+                        <Calendar size={15} />
+                      </button>
                     </div>
-                    <p className="mt-0.5 text-xs text-emerald-600/80 dark:text-emerald-500">
-                      Selfie captured at check-in · {formatTime(attendance.check_in_at)}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-          </ModalSection>
+                  </Field>
 
-          {/* ── Edit Reason ── */}
-          <ModalSection title="Edit Reason" icon={FileText}>
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Reason for Edit <span className="text-red-500">*</span>
-              </label>
-              <textarea
-                rows={3}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder="Explain why this attendance needs to be edited..."
-                className={clsx(inputCls, 'resize-none leading-relaxed')}
-              />
-              <p className="text-xs text-slate-400 dark:text-slate-500">
-                This reason is permanently stored in the audit log and cannot be deleted.
-              </p>
-            </div>
-          </ModalSection>
-
-          {/* ── Attachments ── */}
-          <ModalSection title="Attachments" icon={Paperclip}>
-            <input
-              ref={fileRef}
-              type="file"
-              multiple
-              accept="image/*,.pdf,.doc,.docx"
-              className="hidden"
-              onChange={addFiles}
-            />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="flex w-full items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 py-5 text-sm font-semibold text-slate-500 transition hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-emerald-700 dark:hover:bg-emerald-900/10 dark:hover:text-emerald-400"
-            >
-              <Upload size={17} />
-              Upload Screenshot / Approval Document
-            </button>
-            <p className="mt-1.5 text-center text-xs text-slate-400 dark:text-slate-500">
-              Supports: JPG, PNG, PDF, DOC · Max 10 MB each
-            </p>
-
-            {attachments.length > 0 && (
-              <div className="mt-3 space-y-2">
-                {attachments.map((file, i) => (
-                  <div key={i} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-900">
-                    <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-100 dark:bg-emerald-900/30">
-                      <FileText size={14} className="text-emerald-600" />
+                  <Field label="Check In Time" required>
+                    <div className="relative">
+                      <input
+                        ref={checkInInputRef}
+                        type="time"
+                        value={checkIn}
+                        onChange={(e) => setCheckIn(e.target.value)}
+                        className={clsx(inputCls, 'pr-10')}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => openInputPicker(checkInInputRef.current)}
+                        className="absolute right-1.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-emerald-600 dark:hover:bg-slate-800"
+                        aria-label="Open check in time picker"
+                      >
+                        <Clock size={15} />
+                      </button>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-200">{file.name}</p>
-                      <p className="text-xs text-slate-400">{(file.size / 1024).toFixed(1)} KB</p>
+                  </Field>
+
+                  <Field label="Check Out Time">
+                    <div className="relative">
+                      <input
+                        ref={checkOutInputRef}
+                        type="time"
+                        value={checkOut}
+                        onChange={(e) => setCheckOut(e.target.value)}
+                        className={clsx(inputCls, 'pr-10')}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => openInputPicker(checkOutInputRef.current)}
+                        className="absolute right-1.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-emerald-600 dark:hover:bg-slate-800"
+                        aria-label="Open check out time picker"
+                      >
+                        <Clock size={15} />
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => removeFile(i)}
-                      className="rounded-lg p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30"
+                  </Field>
+
+                  <Field label="Attendance Status" required>
+                    <div className="relative">
+                      <select
+                        value={status}
+                        onChange={(e) => setStatus(e.target.value)}
+                        className={clsx(inputCls, 'appearance-none pr-8')}
+                      >
+                        {STATUS_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
+                      <span className={clsx('pointer-events-none absolute right-3 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full', {
+                        'bg-emerald-500': status === 'present',
+                        'bg-amber-500':   status === 'late',
+                        'bg-red-500':     status === 'absent',
+                        'bg-blue-500':    status === 'leave',
+                        'bg-violet-500':  status === 'missing_checkout',
+                      })} />
+                    </div>
+                  </Field>
+
+                  <Field label="Attendance Type" required>
+                    <select
+                      value={type}
+                      onChange={(e) => setType(e.target.value)}
+                      className={inputCls}
                     >
-                      <X size={14} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </ModalSection>
+                      {TYPE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </Field>
 
-          {/* ── Edit History / Timeline ── */}
-          <ModalSection title="Edit History" icon={History}>
-            {history.length === 0 ? (
-              <p className="py-3 text-center text-xs text-slate-400 dark:text-slate-500">No edit history recorded.</p>
-            ) : (
-              <div className="space-y-0">
-                {history.map((log, i) => (
-                  <div key={log.id || i} className="relative flex gap-3 pb-5 last:pb-0">
-                    {/* Vertical line */}
-                    <div className="flex flex-col items-center">
-                      <div className="z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-100 ring-4 ring-white dark:bg-emerald-900/40 dark:ring-slate-900">
-                        <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400" />
-                      </div>
-                      {i < history.length - 1 && (
-                        <div className="mt-1 w-px flex-1 bg-slate-200 dark:bg-slate-700" />
-                      )}
+                  <Field label="Deduction Amount">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={deductionAmount}
+                      onChange={(e) => setDeductionAmount(e.target.value)}
+                      className={inputCls}
+                      placeholder="0.00"
+                    />
+                  </Field>
+
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <Field label="Deduction Reason">
+                      <input
+                        type="text"
+                        value={deductionReason}
+                        onChange={(e) => setDeductionReason(e.target.value)}
+                        className={inputCls}
+                        placeholder="Optional reason for deduction..."
+                      />
+                    </Field>
+                  </div>
+                </div>
+              </ModalSection>
+
+              {/* ── Edit Reason & Attachment ── */}
+              <ModalSection title="Edit Reason & Attachment" icon={FileText}>
+                <div className="space-y-3">
+                  <Field label="Reason for Edit" required>
+                    <textarea
+                      rows={2}
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      placeholder="Explain why this attendance record is being updated..."
+                      className={clsx(inputCls, 'h-auto resize-none py-2.5 leading-relaxed')}
+                    />
+                  </Field>
+
+                  <div>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      multiple
+                      accept="image/*,.pdf,.doc,.docx"
+                      className="hidden"
+                      onChange={addFiles}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => fileRef.current?.click()}
+                        className="inline-flex h-9 items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-600 transition hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300"
+                      >
+                        <Upload size={14} />
+                        Attach Proof (Optional)
+                      </button>
+                      <span className="text-[11px] text-slate-400">JPG, PNG, PDF, DOC · Max 10 MB</span>
                     </div>
 
-                    {/* Log content */}
-                    <div className="min-w-0 flex-1 pt-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-xs font-bold text-slate-900 dark:text-white">{log.action}</p>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-                          {log.editor || 'System'}
-                        </span>
+                    {attachments.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        {attachments.map((file, i) => (
+                          <div key={i} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800">
+                            <FileText size={13} className="text-emerald-600" />
+                            <span className="max-w-40 truncate font-semibold text-slate-700 dark:text-slate-200">{file.name}</span>
+                            <button type="button" onClick={() => removeFile(i)} className="text-slate-400 hover:text-rose-500">
+                              <X size={13} />
+                            </button>
+                          </div>
+                        ))}
                       </div>
-                      {(log.reason || log.sub) && (
-                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{log.reason || log.sub}</p>
-                      )}
-                      {(log.old || log.new || log.value) && (
-                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-                          {log.old && (
-                            <span className="rounded bg-red-50 px-1.5 py-0.5 font-mono text-red-600 line-through dark:bg-red-950/30 dark:text-red-400">
-                              {formatTime(log.old)}
-                            </span>
-                          )}
-                          {log.old && log.new && <span className="text-slate-400">→</span>}
-                          {(log.new || log.value) && (
-                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">
-                              {formatTime(log.new || log.value)}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      <p className="mt-1 text-[10px] text-slate-400 dark:text-slate-500">
-                        {formatTime(log.ts || log.timestamp || log.created_at)}
+                    )}
+                  </div>
+                </div>
+              </ModalSection>
+            </>
+          ) : (
+            <>
+              {/* ── GPS & Verification ── */}
+              <ModalSection title="GPS & Verification" icon={MapPin}>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <GpsCard
+                    icon={MapPin}
+                    label="GPS Status"
+                    value={hasGps ? 'Verified' : 'Not Available'}
+                    sub={hasGps ? `±${attendance?.check_in_accuracy ?? '?'} m accuracy` : 'No GPS data recorded'}
+                    color={hasGps ? 'emerald' : 'slate'}
+                  />
+                  <GpsCard
+                    icon={Building2}
+                    label="Distance from Office"
+                    value={attendance?.check_in_distance != null ? `${attendance.check_in_distance} m` : '—'}
+                    sub={attendance?.branch?.name || 'Main Office'}
+                    color="blue"
+                  />
+                </div>
+
+                <div className="mt-3 h-32 overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-br from-emerald-50 to-blue-50 dark:border-slate-700 dark:from-slate-800 dark:to-slate-850 sm:h-36">
+                  {isLoaded && hasGps && import.meta.env.VITE_GOOGLE_MAPS_API_KEY ? (
+                    <GoogleMap
+                      mapContainerClassName="h-full w-full"
+                      center={mapCenter}
+                      zoom={15}
+                      options={{ disableDefaultUI: true, gestureHandling: 'none' }}
+                    >
+                      <MarkerF position={mapCenter} />
+                    </GoogleMap>
+                  ) : (
+                    <div className="flex h-full flex-col items-center justify-center gap-2 text-slate-400">
+                      <MapPin size={24} className="text-emerald-400" />
+                      <p className="text-xs font-semibold">
+                        {hasGps ? `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : 'No GPS coordinates recorded'}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {attendance?.photo_url && (
+                  <div className="mt-3 flex items-center gap-3 rounded-xl bg-emerald-50/70 p-2.5 dark:bg-emerald-900/20">
+                    <img src={attendance.photo_url} alt="Check-in selfie" className="h-14 w-14 rounded-xl border border-slate-200 object-cover dark:border-slate-700" />
+                    <div>
+                      <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                        <Camera size={12} /> Face Verified
+                      </p>
+                      <p className="mt-0.5 text-xs text-emerald-600/80 dark:text-emerald-500">
+                        Selfie captured at check-in · {formatTime(attendance.check_in_at)}
                       </p>
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </ModalSection>
+                )}
+              </ModalSection>
 
-          {/* ── Security warning ── */}
-          <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/40 dark:bg-amber-950/20">
-            <Shield size={15} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
-            <div>
-              <p className="text-xs font-bold text-amber-800 dark:text-amber-300">Security Notice</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-amber-700 dark:text-amber-400">
-                All attendance edits are permanently logged and cannot be deleted. Only authorized administrators may modify attendance records. Unauthorized changes may result in disciplinary action.
-              </p>
-            </div>
-          </div>
+              {/* ── Edit History / Timeline ── */}
+              <ModalSection title="Edit History" icon={History}>
+                {history.length === 0 ? (
+                  <p className="py-3 text-center text-xs text-slate-400 dark:text-slate-500">No edit history recorded.</p>
+                ) : (
+                  <div className="space-y-0">
+                    {history.map((log, i) => (
+                      <div key={log.id || i} className="relative flex gap-3 pb-4 last:pb-0">
+                        <div className="flex flex-col items-center">
+                          <div className="z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-100 ring-4 ring-white dark:bg-emerald-900/40 dark:ring-slate-900">
+                            <CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400" />
+                          </div>
+                          {i < history.length - 1 && <div className="mt-1 w-px flex-1 bg-slate-200 dark:bg-slate-700" />}
+                        </div>
+                        <div className="min-w-0 flex-1 pt-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-xs font-bold text-slate-900 dark:text-white">{log.action}</p>
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                              {log.editor || 'System'}
+                            </span>
+                          </div>
+                          {(log.reason || log.sub) && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{log.reason || log.sub}</p>}
+                          <p className="mt-1 text-[10px] text-slate-400 dark:text-slate-500">{formatTime(log.ts || log.timestamp || log.created_at)}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </ModalSection>
+            </>
+          )}
 
           {/* Error */}
           {error && (
-            <div className="mb-4 flex items-start gap-2.5 rounded-xl bg-red-50 p-3.5 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-400">
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-rose-50 p-3 text-sm font-medium text-rose-700 dark:bg-rose-950/30 dark:text-rose-400">
               <XCircle size={15} className="mt-0.5 shrink-0" />
               <span>{error}</span>
             </div>
@@ -562,17 +518,17 @@ export default function EditAttendanceModal({ attendance, onClose, onSaved, isLo
         </div>
 
         {/* ── Sticky footer ── */}
-        <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:px-5">
+        <div className="shrink-0 border-t border-slate-100 bg-slate-50/60 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
-              <ShieldCheck size={13} className="text-emerald-500" />
-              Changes are audit logged
+            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <ShieldCheck size={14} className="text-emerald-500" />
+              All attendance edits are permanently audit logged
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-3">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2.5">
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="h-10 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
               >
                 Cancel
               </button>
@@ -580,7 +536,7 @@ export default function EditAttendanceModal({ attendance, onClose, onSaved, isLo
                 type="button"
                 onClick={handleSave}
                 disabled={saving}
-                className="flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-700 disabled:opacity-60"
+                className="flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-bold text-white shadow-md shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-60"
               >
                 {saving
                   ? <><Loader2 size={15} className="animate-spin" /> Saving…</>

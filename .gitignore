@@ -2,8 +2,9 @@
 backend/vendor/
 frontend/node_modules/
 
-# Environment (single file at project root)
+# Environment 
 .env
+
 backend/.env
 frontend/.env
 

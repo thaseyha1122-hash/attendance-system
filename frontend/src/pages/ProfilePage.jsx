@@ -1,9 +1,9 @@
-import { useRef, useState, useCallback } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Activity, BriefcaseBusiness, Building2, CalendarCheck, Camera,
   CheckCircle2, ChevronLeft, Clock, Copy, Download, Eye, EyeOff, FileText, KeyRound,
-  Bell, LocateFixed, LogOut, Mail, MapPinned, Pencil, Phone,
-  UserMinus, UserRound, Users,
+  Bell, LocateFixed, LogOut, Loader2, Mail, MapPinned, Pencil, Phone,
+  UserMinus, UserRound, Users, X,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { api } from '../services/api'
@@ -609,6 +609,23 @@ function EditProfileModal({ user, employee, onClose, onSaved }) {
 
   const set = (k) => (e) => setForm((p) => ({ ...p, [k]: e.target.value }))
   const fullName = form.full_name.trim() || user.name
+  const position = employee?.position?.name || user.role?.name || '-'
+  const employeeCode = employee?.employee_code || '-'
+
+  const copyEmployeeCode = () => {
+    if (employee?.employee_code) navigator.clipboard?.writeText(employee.employee_code).catch(() => {})
+  }
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prevOverflow
+    }
+  }, [onClose])
 
   const pickPhoto = useCallback(async (e) => {
     const file = e.target.files?.[0]
@@ -658,178 +675,231 @@ function EditProfileModal({ user, employee, onClose, onSaved }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-center bg-slate-100/95 dark:bg-slate-950/95">
-      <div className="flex h-full w-full max-w-md flex-col bg-slate-100 dark:bg-slate-950 sm:my-6 sm:h-[calc(100%-3rem)] sm:rounded-2xl sm:shadow-2xl">
+    <div
+      className="fixed inset-0 z-50 flex flex-col bg-slate-100 dark:bg-slate-950 sm:items-center sm:justify-center sm:bg-slate-950/70 sm:p-4 sm:backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Edit profile"
+    >
+      <div className="flex h-full w-full flex-col overflow-hidden bg-slate-100 shadow-2xl dark:bg-slate-950 sm:h-auto sm:max-h-[92vh] sm:max-w-4xl sm:rounded-2xl sm:ring-1 sm:ring-white/10 lg:max-w-5xl">
 
-      {/* ── Top bar ── */}
-      <div className="flex shrink-0 items-center justify-between bg-white px-4 py-3 shadow-sm dark:bg-slate-900 sm:rounded-t-2xl">
+      {/* ── Header ── */}
+      <header className="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:px-6 sm:py-4">
         <button
           type="button"
           onClick={onClose}
-          className="grid h-9 w-9 place-items-center rounded-full text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 sm:hidden"
+          aria-label="Back"
         >
           <ChevronLeft size={22} />
         </button>
-        <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Edit Profile</h2>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-base font-bold text-slate-900 dark:text-slate-100 sm:text-lg">Edit Profile</h2>
+          <p className="hidden truncate text-xs text-slate-500 dark:text-slate-400 sm:block">Update your photo, personal details and password</p>
+        </div>
         <button
-          onClick={handleSave}
-          disabled={saving}
-          className="font-semibold text-emerald-600 disabled:opacity-50 dark:text-emerald-400"
+          type="button"
+          onClick={onClose}
+          className="hidden h-9 w-9 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-500 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 sm:grid"
+          aria-label="Close"
         >
-          {saving ? 'Saving…' : 'Save'}
+          <X size={17} />
         </button>
-      </div>
+      </header>
 
       {/* ── Scrollable body ── */}
-      <div className="flex-1 overflow-y-auto px-4 py-5 space-y-5 pb-8">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-100 dark:bg-slate-950">
+        <div className="mx-auto w-full px-4 py-4 sm:px-6 sm:py-6">
+          <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-[290px_minmax(0,1fr)] lg:gap-6">
 
-        {/* Profile card */}
-        <div className="rounded-2xl bg-white p-4 shadow-sm dark:bg-slate-900">
-          <div className="flex items-center gap-4">
-            {/* Avatar with camera */}
-            <button type="button" onClick={() => fileRef.current?.click()} className="relative shrink-0">
-              <div className="h-[84px] w-[84px] overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                {photoPreview
-                  ? <img src={photoPreview} alt="avatar" className="h-full w-full object-cover" />
-                  : <div className="grid h-full w-full place-items-center text-2xl font-bold text-emerald-700 dark:text-emerald-400">
-                      {initials(fullName)}
-                    </div>
-                }
-              </div>
-              <div className="absolute bottom-0.5 right-0.5 grid h-8 w-8 place-items-center rounded-full bg-emerald-600 text-white shadow-md">
-                <Camera size={15} />
-              </div>
-            </button>
-            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={pickPhoto} />
+            {/* Identity */}
+            <section className="order-1 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-start-1 lg:row-start-1">
+              <div className="flex flex-col items-center gap-4 sm:flex-row">
+                <button type="button" onClick={() => fileRef.current?.click()} className="group relative block h-20 w-20 shrink-0 sm:h-24 sm:w-24">
+                  <span className="grid h-full w-full place-items-center overflow-hidden rounded-full bg-emerald-50 text-xl font-bold text-emerald-700 ring-4 ring-white dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-slate-900 sm:text-2xl">
+                    {photoPreview
+                      ? <img src={photoPreview} alt="avatar" className="h-full w-full object-cover" />
+                      : initials(fullName)}
+                  </span>
+                  <span className="absolute bottom-0 right-0 grid h-7 w-7 place-items-center rounded-full bg-emerald-600 text-white shadow-md ring-2 ring-white transition group-hover:bg-emerald-700 dark:ring-slate-900 sm:h-8 sm:w-8">
+                    <Camera size={13} />
+                  </span>
+                </button>
+                <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={pickPhoto} />
 
-            {/* Info */}
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-lg font-bold text-slate-900 dark:text-slate-100">{fullName}</span>
-                <StatusPill status={titleCase(employee?.status || 'active')} />
+                <div className="min-w-0 text-center sm:flex-1 sm:text-left">
+                  <h3 className="truncate text-lg font-bold text-slate-900 dark:text-slate-100">{fullName}</h3>
+                  <p className="mt-0.5 truncate text-sm text-slate-500 dark:text-slate-400">{position}</p>
+                  <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                    <StatusPill status={titleCase(employee?.status || 'active')} />
+                    <button
+                      type="button"
+                      onClick={copyEmployeeCode}
+                      title="Copy employee ID"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                    >
+                      <FileText size={11} /> {employeeCode}
+                      <Copy size={11} className="text-slate-400" />
+                    </button>
+                  </div>
+                  <p className="mt-2 text-[11px] leading-snug text-slate-400 dark:text-slate-500">Tap the photo to upload a new one.</p>
+                </div>
               </div>
-              <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-                {employee?.position?.name || user.role?.name || '-'}
+            </section>
+
+            {/* Work information (read-only) */}
+            <section className="order-3 rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-start-1 lg:row-start-2">
+              <div className="flex items-center gap-2.5 px-4 pb-1 pt-4">
+                <BriefcaseBusiness size={15} className="text-slate-400" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Work Information</h3>
+              </div>
+              <div className="px-4 pb-2">
+                <MiniInfo icon={Building2} label="Department" value={employee?.department?.name} />
+                <MiniInfo icon={BriefcaseBusiness} label="Position" value={employee?.position?.name} />
+                <MiniInfo icon={FileText} label="Employee ID" value={employee?.employee_code} />
+              </div>
+              <p className="border-t border-slate-100 px-4 py-2.5 text-[11px] text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                Managed by your administrator.
               </p>
-              <div className="mt-1.5 flex items-center gap-1.5">
-                <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  {employee?.employee_code || '-'}
-                </span>
-                <Copy size={13} className="text-slate-400" />
-              </div>
+            </section>
+
+            {/* Editable forms */}
+            <div className="order-2 flex min-w-0 flex-col gap-4 sm:gap-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+              <FormCard title="Personal Information" icon={UserRound}>
+                <EditField icon={UserRound} label="Full Name" value={form.full_name} onChange={set('full_name')} placeholder="Your full name" />
+                <EditField icon={Phone} label="Phone Number" value={form.phone} onChange={set('phone')} placeholder="+855 xx xxx xxx" type="tel" />
+                <EditField icon={Mail} label="Email Address" value={user.email} readOnly />
+                <EditField
+                  icon={Bell}
+                  label="Telegram Chat ID"
+                  value={form.telegram_chat_id}
+                  onChange={set('telegram_chat_id')}
+                  placeholder="e.g. 1793795246"
+                  hint="Open your company bot in Telegram, tap Start, then paste your Chat ID here."
+                />
+                <EditField icon={MapPinned} label="Address" value={form.address} onChange={set('address')} placeholder="Your address" multiline className="sm:col-span-2" />
+              </FormCard>
+
+              <FormCard title="Change Password" icon={KeyRound} badge="Optional">
+                <EditField
+                  icon={KeyRound}
+                  label="New Password"
+                  value={form.new_password}
+                  onChange={set('new_password')}
+                  placeholder="Leave blank to keep current"
+                  type={showPw ? 'text' : 'password'}
+                  suffix={
+                    <button type="button" onClick={() => setShowPw((p) => !p)} className="text-slate-400 transition hover:text-slate-600" aria-label={showPw ? 'Hide password' : 'Show password'}>
+                      {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  }
+                />
+                <EditField
+                  icon={KeyRound}
+                  label="Confirm New Password"
+                  value={form.new_password_confirmation}
+                  onChange={set('new_password_confirmation')}
+                  placeholder="Repeat new password"
+                  type={showConfirmPw ? 'text' : 'password'}
+                  suffix={
+                    <button type="button" onClick={() => setShowConfirmPw((p) => !p)} className="text-slate-400 transition hover:text-slate-600" aria-label={showConfirmPw ? 'Hide password' : 'Show password'}>
+                      {showConfirmPw ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  }
+                />
+              </FormCard>
+
+              {error && (
+                <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-600 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-400">
+                  {error}
+                </p>
+              )}
             </div>
           </div>
         </div>
+      </div>
 
-        {/* ── Personal Information ── */}
-        <div>
-          <h4 className="mb-3 px-1 text-[15px] font-bold text-slate-900 dark:text-slate-100">Personal Information</h4>
-          <div className="overflow-hidden rounded-2xl bg-white shadow-sm dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
-            <EditRow icon={UserRound}  label="Full Name"     value={form.full_name} onChange={set('full_name')} placeholder="Your full name" />
-            <EditRow icon={Phone}      label="Phone Number"  value={form.phone}      onChange={set('phone')}      placeholder="+855 xx xxx xxx" type="tel" />
-            <EditRow icon={Bell}      label="Telegram Chat ID" value={form.telegram_chat_id} onChange={set('telegram_chat_id')} placeholder="e.g. 1793795246" type="text" />
-            <p className="px-4 pb-3 text-xs text-slate-500 dark:text-slate-400">Open your company bot in Telegram, tap <strong>Start</strong>, then paste your Chat ID here for private alerts.</p>
-            <EditRow icon={Mail}       label="Email Address" value={user.email}      readOnly />
-            <EditRow icon={MapPinned}  label="Address"       value={form.address}    onChange={set('address')}    placeholder="Your address" multiline />
-          </div>
-        </div>
-
-        {/* ── Work Information (read-only) ── */}
-        <div>
-          <h4 className="mb-3 px-1 text-[15px] font-bold text-slate-900 dark:text-slate-100">Work Information</h4>
-          <div className="overflow-hidden rounded-2xl bg-white shadow-sm dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
-            <EditRow icon={BriefcaseBusiness} label="Department"  value={employee?.department?.name} readOnly />
-            <EditRow icon={Building2}         label="Position"    value={employee?.position?.name}   readOnly />
-            <EditRow icon={FileText}          label="Employee ID" value={employee?.employee_code}    readOnly />
-          </div>
-        </div>
-
-        {/* ── Change Password ── */}
-        <div>
-          <h4 className="mb-3 px-1 text-[15px] font-bold text-slate-900 dark:text-slate-100">
-            Change Password{' '}
-            <span className="text-sm font-normal text-slate-400">(Optional)</span>
-          </h4>
-          <div className="overflow-hidden rounded-2xl bg-white shadow-sm dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
-            <EditRow
-              icon={KeyRound}
-              label="New Password"
-              value={form.new_password}
-              onChange={set('new_password')}
-              placeholder="Enter new password"
-              type={showPw ? 'text' : 'password'}
-              suffix={
-                <button type="button" onClick={() => setShowPw((p) => !p)} className="text-slate-400">
-                  {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
-              }
-            />
-            <EditRow
-              icon={KeyRound}
-              label="Confirm New Password"
-              value={form.new_password_confirmation}
-              onChange={set('new_password_confirmation')}
-              placeholder="Confirm new password"
-              type={showConfirmPw ? 'text' : 'password'}
-              suffix={
-                <button type="button" onClick={() => setShowConfirmPw((p) => !p)} className="text-slate-400">
-                  {showConfirmPw ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
-              }
-            />
-          </div>
-        </div>
-
-        {error && (
-          <p className="rounded-2xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-600 dark:bg-rose-950/30 dark:text-rose-400">
-            {error}
-          </p>
-        )}
-
-        {/* ── Save button ── */}
+      {/* ── Footer ── */}
+      <footer className="flex shrink-0 items-center justify-end gap-2.5 border-t border-slate-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-900 sm:px-6 sm:pb-3">
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={saving}
+          className="h-10 flex-1 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 sm:flex-none"
+        >
+          Cancel
+        </button>
         <button
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-emerald-600 py-4 text-base font-semibold text-white shadow-lg shadow-emerald-500/20 active:scale-[0.98] disabled:opacity-60"
+          className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-60 sm:flex-none"
         >
-          <CheckCircle2 size={18} />
+          {saving ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
           {saving ? 'Saving…' : 'Save Changes'}
         </button>
-      </div>
+      </footer>
       </div>
     </div>
   )
 }
 
-/* ── Row used inside EditProfileModal ────────────────────────── */
-function EditRow({ icon: Icon, label, value, onChange, placeholder, type = 'text', readOnly, multiline, suffix }) {
+/* ── Building blocks used inside EditProfileModal ────────────── */
+function FormCard({ title, icon: Icon, badge, children }) {
   return (
-    <div className="flex items-center gap-3.5 px-4 py-3.5">
-      <Icon size={18} className="shrink-0 text-slate-400" />
-      <div className="min-w-0 flex-1">
-        <p className="text-xs font-medium text-slate-400 dark:text-slate-500">{label}</p>
-        {readOnly ? (
-          <p className="mt-0.5 text-sm font-medium text-slate-800 dark:text-slate-200">{value || '-'}</p>
-        ) : multiline ? (
-          <textarea
-            rows={2}
-            value={value || ''}
-            onChange={onChange}
-            placeholder={placeholder}
-            className="mt-1 w-full resize-none rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-          />
-        ) : (
-          <input
-            type={type}
-            value={value || ''}
-            onChange={onChange}
-            placeholder={placeholder}
-            className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-          />
+    <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3.5 dark:border-slate-800 sm:px-5">
+        <Icon size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{title}</h3>
+        {badge && (
+          <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+            {badge}
+          </span>
         )}
       </div>
-      {suffix && <div className="shrink-0">{suffix}</div>}
+      <div className="grid gap-x-4 gap-y-3.5 px-4 py-4 sm:grid-cols-2 sm:px-5">
+        {children}
+      </div>
+    </section>
+  )
+}
+
+function MiniInfo({ icon: Icon, label, value }) {
+  return (
+    <div className="flex items-start gap-2.5 border-b border-slate-100 py-2.5 last:border-0 dark:border-slate-800">
+      <Icon size={15} className="mt-0.5 shrink-0 text-slate-400" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">{label}</p>
+        <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-200">{value || '-'}</p>
+      </div>
+    </div>
+  )
+}
+
+const fieldInputCls = 'w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-70 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 dark:focus:bg-slate-800'
+const fieldReadOnlyCls = 'w-full rounded-xl border border-slate-200 bg-slate-100/70 px-3.5 py-2.5 text-sm font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-300'
+
+function EditField({ icon: Icon, label, value, onChange, placeholder, type = 'text', readOnly, multiline, suffix, hint, className = '' }) {
+  return (
+    <div className={clsx('min-w-0', className)}>
+      <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <Icon size={13} className="shrink-0 text-slate-400" />
+        {label}
+        {readOnly && <span className="ml-auto text-[10px] font-medium normal-case text-slate-400">Read only</span>}
+      </label>
+      <div className="relative">
+        {readOnly ? (
+          <div className={clsx(fieldReadOnlyCls, 'flex min-h-[42px] items-center')}>{value || '-'}</div>
+        ) : multiline ? (
+          <textarea rows={2} value={value || ''} onChange={onChange} placeholder={placeholder} className={clsx(fieldInputCls, 'resize-none')} />
+        ) : (
+          <input type={type} value={value || ''} onChange={onChange} placeholder={placeholder} className={clsx(fieldInputCls, suffix && 'pr-10')} />
+        )}
+        {suffix && !readOnly && !multiline && (
+          <span className="absolute inset-y-0 right-0 grid w-10 place-items-center">{suffix}</span>
+        )}
+      </div>
+      {hint && <p className="mt-1.5 text-[11px] leading-snug text-slate-400 dark:text-slate-500">{hint}</p>}
     </div>
   )
 }
