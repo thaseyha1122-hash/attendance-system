@@ -9,6 +9,7 @@ use App\Models\TelegramSetting;
 use App\Models\TelegramTemplate;
 use App\Services\TelegramNotificationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 
 class TelegramNotificationController extends Controller
 {
@@ -89,7 +90,7 @@ class TelegramNotificationController extends Controller
         if (! empty($data['bot_token'])) {
             SystemSetting::updateOrCreate(
                 ['key' => 'telegram_bot_token'],
-                ['value' => trim($data['bot_token']), 'group' => 'telegram'],
+                ['value' => Crypt::encryptString(trim($data['bot_token'])), 'group' => 'telegram'],
             );
         }
 
@@ -231,7 +232,7 @@ class TelegramNotificationController extends Controller
         return [
             'id' => $setting->id,
             'enabled' => $this->settingOn('telegram_bot_enabled', true),
-            'bot_token' => $setting->bot_token ?: SystemSetting::where('key', 'telegram_bot_token')->value('value'),
+            'bot_token' => $setting->bot_token ?: TelegramNotificationService::decryptToken(SystemSetting::where('key', 'telegram_bot_token')->value('value')),
             'chat_id' => $setting->chat_id ?: SystemSetting::where('key', 'telegram_default_chat_id')->value('value'),
             'webhook_url' => $setting->webhook_url ?: SystemSetting::where('key', 'telegram_webhook_url')->value('value'),
             'status' => $setting->status ?: 'disconnected',

@@ -7,6 +7,7 @@ use App\Models\SystemSetting;
 use App\Models\TelegramDestination;
 use App\Services\TelegramNotificationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Validation\Rule;
 
 class TelegramDestinationController extends Controller
@@ -174,7 +175,7 @@ class TelegramDestinationController extends Controller
 
         SystemSetting::updateOrCreate(
             ['key' => 'telegram_bot_token'],
-            ['value' => trim($data['bot_token']), 'group' => 'telegram'],
+            ['value' => Crypt::encryptString(trim($data['bot_token'])), 'group' => 'telegram'],
         );
 
         $result = $telegram->verifyBot();

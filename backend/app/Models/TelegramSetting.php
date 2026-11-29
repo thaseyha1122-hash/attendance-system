@@ -14,7 +14,12 @@ class TelegramSetting extends Model
         'last_notification_sent_at',
     ];
 
+    protected $hidden = [
+        'bot_token',
+    ];
+
     protected $casts = [
+        'bot_token' => 'encrypted',
         'last_notification_sent_at' => 'datetime',
     ];
 }

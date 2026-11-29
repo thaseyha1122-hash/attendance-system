@@ -9,17 +9,32 @@ use App\Models\TelegramDestination;
 use App\Models\TelegramLog;
 use App\Models\TelegramSetting;
 use App\Models\User;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class TelegramNotificationService
 {
+    public static function decryptToken(?string $value): ?string
+    {
+        if (! $value || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return trim(Crypt::decryptString($value));
+        } catch (DecryptException) {
+            return trim($value);
+        }
+    }
+
     private function getToken(): ?string
     {
         $dbToken = TelegramSetting::query()->value('bot_token')
-            ?: SystemSetting::where('key', 'telegram_bot_token')->value('value');
+            ?: self::decryptToken(SystemSetting::where('key', 'telegram_bot_token')->value('value'));
 
         return ($dbToken && trim($dbToken) !== '') ? trim($dbToken) : config('services.telegram.bot_token');
     }
