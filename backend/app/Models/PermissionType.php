@@ -13,6 +13,7 @@ class PermissionType extends Model
         'duration_control',
         'max_hours',
         'deduction_amount',
+        'over_limit_action',
         'color',
         'description',
         'is_active',

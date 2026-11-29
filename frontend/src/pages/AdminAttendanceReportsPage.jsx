@@ -264,6 +264,14 @@ export default function AdminAttendanceReportsPage({ user, appData, isLoaded }) 
                 onRowClick={(row) => setDetail(row)}
                 columns={[
                   {
+                    key: 'no',
+                    label: 'No.',
+                    align: 'center',
+                    nowrap: true,
+                    headerClass: 'w-12',
+                    render: (_row, idx) => <span className="font-mono text-xs text-slate-400">{(page - 1) * PAGE_SIZE + idx + 1}</span>,
+                  },
+                  {
                     key: 'employee',
                     label: 'Employee',
                     render: (row) => (

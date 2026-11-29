@@ -301,7 +301,9 @@ class PayrollService
             }
 
             $effective = $this->effectivePermissionTypeForPayroll($type, $employee, $request->request_date);
-            if (! $effective || (float) $effective->deduction_amount <= 0) {
+            $overLimitAction = $effective?->over_limit_action
+                ?: ((float) ($effective?->deduction_amount ?? 0) > 0 ? 'deduct' : 'block');
+            if (! $effective || $overLimitAction !== 'deduct' || (float) $effective->deduction_amount <= 0) {
                 continue;
             }
 
@@ -343,6 +345,7 @@ class PayrollService
     {
         $schedule = app(WorkScheduleService::class)->scheduleForEmployeeOnDate($employee->id, $date);
         $rule = $type->rules->first(fn ($item) => (int) $item->employee_id === (int) $employee->id)
+            ?: ($employee->department_id ? $type->rules->first(fn ($item) => (int) $item->department_id === (int) $employee->department_id) : null)
             ?: ($schedule ? $type->rules->first(fn ($item) => (int) $item->work_schedule_id === (int) $schedule->id) : null);
 
         if (! $rule) {
@@ -356,6 +359,7 @@ class PayrollService
             'duration_control' => $rule->duration_control,
             'max_hours' => $rule->max_hours,
             'deduction_amount' => $rule->deduction_amount,
+            'over_limit_action' => $rule->over_limit_action,
             'is_active' => $type->is_active && $rule->is_active,
         ]);
 

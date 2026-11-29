@@ -10,11 +10,13 @@ class PermissionTypeRule extends Model
         'permission_type_id',
         'employee_id',
         'work_schedule_id',
+        'department_id',
         'allowed_times',
         'limit_type',
         'duration_control',
         'max_hours',
         'deduction_amount',
+        'over_limit_action',
         'is_active',
     ];
 
@@ -38,5 +40,10 @@ class PermissionTypeRule extends Model
     public function workSchedule()
     {
         return $this->belongsTo(WorkSchedule::class);
+    }
+
+    public function department()
+    {
+        return $this->belongsTo(Department::class);
     }
 }

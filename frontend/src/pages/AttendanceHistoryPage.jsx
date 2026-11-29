@@ -255,46 +255,57 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
   }
 
   return (
-    <div className="space-y-5">
-      {/* ── Mode Switcher: Daily Records vs Analytics & Range Export ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-2 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+    <div className="space-y-4">
+      {/* ── Mode Switcher & Actions ───────────────────────────────── */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-3 py-2 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
         <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
           <button
             type="button"
             onClick={() => setActiveTab('daily')}
             className={clsx(
-              'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition sm:text-sm',
+              'inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition sm:text-sm',
               activeTab === 'daily'
                 ? 'bg-white text-emerald-700 shadow-xs dark:bg-slate-900 dark:text-emerald-400'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
             )}
           >
-            <ListFilter size={16} />
+            <ListFilter size={15} />
             Daily Attendance
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('analytics')}
             className={clsx(
-              'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition sm:text-sm',
+              'inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition sm:text-sm',
               activeTab === 'analytics'
                 ? 'bg-white text-emerald-700 shadow-xs dark:bg-slate-900 dark:text-emerald-400'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
             )}
           >
-            <BarChart3 size={16} />
+            <BarChart3 size={15} />
             Attendance Reports
           </button>
         </div>
 
         {activeTab === 'daily' && (
-          <button
-            onClick={load}
-            className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin text-emerald-500' : ''} />
-            Refresh
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
+            >
+              <Download size={14} />
+              Export CSV
+            </button>
+            <button
+              type="button"
+              onClick={load}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin text-emerald-500' : ''} />
+              Refresh
+            </button>
+          </div>
         )}
       </div>
 
@@ -307,162 +318,145 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
         {stats.map((stat) => <StatCard key={stat.label} {...stat} />)}
       </div>
 
-      {/* ── Filters ─────────────────────────────────────────────── */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
-          <div className="flex items-center gap-2">
-            <ListFilter size={16} className="text-emerald-600" />
-            <span className="text-sm font-bold text-slate-900 dark:text-white">Filters</span>
-            {[period !== 'latest', department, position, branch, employeeId, status, type].filter(Boolean).length > 0 && (
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                {[period !== 'latest', department, position, branch, employeeId, status, type].filter(Boolean).length} active
-              </span>
+      {/* ── Unified Filter + Table Card ─────────────────────────── */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        {/* Compact Filter Bar */}
+        <div className="border-b border-slate-100 bg-slate-50/40 px-4 py-3 dark:border-slate-800 dark:bg-slate-950/30">
+          <div className="grid gap-2.5 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-7">
+            {/* Period Date */}
+            <div>
+              <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-400">Period</label>
+              <select
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                value={period}
+                onChange={(e) => { setPeriod(e.target.value); setPage(1) }}
+              >
+                <option value="latest">Latest Data</option>
+                <option value="today">Today</option>
+                <option value="yesterday">Yesterday</option>
+                <option value="this">This Month</option>
+                <option value="last">Last Month</option>
+                <option value="custom">Custom</option>
+              </select>
+            </div>
+
+            {period === 'custom' && (
+              <>
+                <div>
+                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-400">From</label>
+                  <input
+                    type="date"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    value={fromDate}
+                    max={toDate || undefined}
+                    onChange={(e) => { setFromDate(e.target.value); setPage(1) }}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-400">To</label>
+                  <input
+                    type="date"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    value={toDate}
+                    min={fromDate || undefined}
+                    onChange={(e) => { setToDate(e.target.value); setPage(1) }}
+                  />
+                </div>
+              </>
             )}
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={reset}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              <X size={13} />
-              Reset
-            </button>
-            <button
-              type="button"
-              onClick={exportCsv}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
-            >
-              <Download size={14} />
-              Export CSV
-            </button>
+
+            {/* Employee searchable dropdown */}
+            <EmployeeFilterDropdown
+              employees={employees}
+              value={employeeId}
+              onChange={(id) => { setEmployeeId(id); setPage(1) }}
+            />
+
+            {/* Department */}
+            <div>
+              <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-400">Department</label>
+              <select
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                value={department}
+                onChange={(e) => { setDept(e.target.value); setPage(1) }}
+              >
+                <option value="">All Departments</option>
+                {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </div>
+
+            {/* Position */}
+            <div>
+              <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-400">Position</label>
+              <select
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                value={position}
+                onChange={(e) => { setPosition(e.target.value); setPage(1) }}
+              >
+                <option value="">All Positions</option>
+                {positions.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+
+            {/* Branch */}
+            <div>
+              <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-400">Branch</label>
+              <select
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                value={branch}
+                onChange={(e) => { setBranch(e.target.value); setPage(1) }}
+              >
+                <option value="">All Branches</option>
+                {branches.map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </div>
+
+            {/* Status */}
+            <div>
+              <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-400">Status</label>
+              <select
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                <option value="">All Status</option>
+                <option value="present">Present</option>
+                <option value="late">Late</option>
+                <option value="absent">Absent</option>
+                <option value="half_day">Half Day</option>
+                <option value="on_leave">On Leave</option>
+              </select>
+            </div>
+
+            {/* Attendance Type + Reset */}
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-400">Type</label>
+                <select
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  value={type}
+                  onChange={(e) => { setType(e.target.value); setPage(1) }}
+                >
+                  <option value="">All Types</option>
+                  <option value="office">Office</option>
+                  <option value="outdoor">Outdoor</option>
+                </select>
+              </div>
+              {[period !== 'latest', department, position, branch, employeeId, status, type].some(Boolean) && (
+                <button
+                  type="button"
+                  onClick={reset}
+                  title="Reset filters"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Period Date */}
-          <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Period Date</label>
-            <select
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-              value={period}
-              onChange={(e) => { setPeriod(e.target.value); setPage(1) }}
-            >
-              <option value="latest">Latest Data</option>
-              <option value="today">Today</option>
-              <option value="yesterday">Yesterday</option>
-              <option value="this">This Month</option>
-              <option value="last">Last Month</option>
-              <option value="custom">Custom</option>
-            </select>
-          </div>
-
-          {period === 'custom' && (
-            <>
-              <div>
-                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">From Date</label>
-                <input
-                  type="date"
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                  value={fromDate}
-                  max={toDate || undefined}
-                  onChange={(e) => { setFromDate(e.target.value); setPage(1) }}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">To Date</label>
-                <input
-                  type="date"
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                  value={toDate}
-                  min={fromDate || undefined}
-                  onChange={(e) => { setToDate(e.target.value); setPage(1) }}
-                />
-              </div>
-            </>
-          )}
-
-          {/* Employee searchable dropdown */}
-          <EmployeeFilterDropdown
-            employees={employees}
-            value={employeeId}
-            onChange={(id) => { setEmployeeId(id); setPage(1) }}
-          />
-
-          {/* Department */}
-          <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Department</label>
-            <select
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-              value={department}
-              onChange={(e) => { setDept(e.target.value); setPage(1) }}
-            >
-              <option value="">All Departments</option>
-              {departments.map((d) => <option key={d} value={d}>{d}</option>)}
-            </select>
-          </div>
-
-          {/* Position */}
-          <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Position</label>
-            <select
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-              value={position}
-              onChange={(e) => { setPosition(e.target.value); setPage(1) }}
-            >
-              <option value="">All Positions</option>
-              {positions.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
-          </div>
-
-          {/* Branch */}
-          <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Branch</label>
-            <select
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-              value={branch}
-              onChange={(e) => { setBranch(e.target.value); setPage(1) }}
-            >
-              <option value="">All Branches</option>
-              {branches.map((b) => <option key={b} value={b}>{b}</option>)}
-            </select>
-          </div>
-
-          {/* Status */}
-          <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Status</label>
-            <select
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-            >
-              <option value="">All Status</option>
-              <option value="present">Present</option>
-              <option value="late">Late</option>
-              <option value="absent">Absent</option>
-              <option value="half_day">Half Day</option>
-              <option value="on_leave">On Leave</option>
-            </select>
-          </div>
-
-          {/* Attendance Type */}
-          <div>
-            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Attendance Type</label>
-            <select
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-              value={type}
-              onChange={(e) => { setType(e.target.value); setPage(1) }}
-            >
-              <option value="">All Types</option>
-              <option value="office">Office</option>
-              <option value="outdoor">Outdoor</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Table ───────────────────────────────────────────────── */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        {/* ── Table ───────────────────────────────────────────────── */}
         <ResponsiveReportTable
           loading={loading}
           loadingText="Loading attendance history..."
@@ -767,11 +761,11 @@ function EmployeeFilterDropdown({ employees = [], value, onChange }) {
 
   return (
     <div className="relative">
-      <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Employee</label>
+      <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-400">Employee</label>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-left text-sm font-medium text-slate-800 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+        className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-left text-xs font-semibold text-slate-800 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
         aria-haspopup="listbox"
         aria-expanded={open}
       >
@@ -883,7 +877,7 @@ function StatCard({ label, value, pct, icon: Icon, tone }) {
   const t = tones[tone] || tones.emerald
 
   return (
-    <div className="group relative flex items-center gap-3 overflow-hidden rounded-xl border border-slate-200/85 bg-white px-3.5 py-2.5 shadow-2xs transition-all duration-150 hover:border-slate-300 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div className="group relative flex items-center gap-3 overflow-hidden rounded-2xl border border-slate-200/85 bg-white px-3.5 py-2.5 shadow-2xs transition-all duration-150 hover:border-slate-300 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <span className={clsx('absolute inset-y-2 left-0 w-1 rounded-r-full opacity-75', t.bar)} />
       <div className={clsx('grid h-9 w-9 shrink-0 place-items-center rounded-lg', t.icon)}>
         <Icon size={17} strokeWidth={2.1} />

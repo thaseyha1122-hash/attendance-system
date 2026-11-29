@@ -6,7 +6,7 @@
     "keywords": ["laravel", "framework"],
     "license": "MIT",
     "require": {
-        "php": "^8.2",
+        "php": "^8.6",
         "dedoc/scramble": "^0.13.55",
         "endroid/qr-code": "^6.0",
         "laravel/framework": "^12.0",

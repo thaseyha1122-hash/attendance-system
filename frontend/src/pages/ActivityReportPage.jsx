@@ -13,8 +13,9 @@ const configs = {
     records: (appData) => appData.placeVisits || [],
     dateValue: (row) => row.started_at,
     searchValues: (row) => [row.start_address, row.end_address, row.status, employeeFullName(row.employee, ''), row.employee?.employee_code],
-    columns: ['Date', 'Employee', 'Start Place', 'End / Live Location', 'Map Record', 'Duration', 'Status'],
-    cells: (row) => [
+    columns: ['No', 'Date', 'Employee', 'Start Place', 'End / Live Location', 'Map Record', 'Duration', 'Status'],
+    cells: (row, index) => [
+      index + 1,
       formatDate(row.started_at),
       <EmployeeCell key="employee" employee={row.employee} />,
       <LocationCell
@@ -251,7 +252,7 @@ export default function ActivityReportPage({ appData, type = 'place' }) {
               <ReportRecordCard
                 title={empName}
                 subtitle={`${empCode} · ${formatDate(row.started_at)}`}
-                badge={cells[6]}
+                badge={cells[7]}
                 meta={[
                   { label: 'Start Place', value: row.start_address || '-' },
                   { label: 'Duration', value: formatDuration(row.duration_minutes) },

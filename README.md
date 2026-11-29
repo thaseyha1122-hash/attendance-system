@@ -4,7 +4,7 @@ Full-stack employee attendance and outdoor sales tracking system built with Lara
 
 ## Tech Stack
 
-- **Backend:** Laravel 12, PHP 8.2+, Laravel Sanctum API authentication
+- **Backend:** Laravel 12, PHP 8.6+, Laravel Sanctum API authentication
 - **Frontend:** React, Vite, Tailwind CSS
 - **Database:** MySQL
 - **Storage:** Cloudflare R2 (`r2`, default) or local `public` disk
@@ -12,7 +12,7 @@ Full-stack employee attendance and outdoor sales tracking system built with Lara
 
 ## Prerequisites
 
-- **PHP 8.2+** (system `php`, MAMP, Laragon, or XAMPP)
+- **PHP 8.6+** (system `php`, MAMP, Laragon, or XAMPP)
 - **Composer**
 - **Node.js (v20+) & npm**
 - **MySQL**

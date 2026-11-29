@@ -831,7 +831,14 @@ class PermissionRequestController extends Controller
     {
         $type = $this->effectivePermissionType($data['type'], $employeeId, $data['request_date']);
 
-        if (! $type || (float) $type->deduction_amount > 0) {
+        if (! $type) {
+            return;
+        }
+
+        $overLimitAction = $type->over_limit_action
+            ?: ((float) $type->deduction_amount > 0 ? 'deduct' : 'block');
+
+        if ($overLimitAction !== 'block') {
             return;
         }
 
@@ -950,7 +957,9 @@ class PermissionRequestController extends Controller
 
         $requestDate = \Carbon\Carbon::parse($date);
         $schedule = $this->workSchedules->scheduleForEmployeeOnDate($employeeId, $requestDate);
+        $departmentId = Employee::query()->whereKey($employeeId)->value('department_id');
         $rule = $type->rules->first(fn ($item) => (int) $item->employee_id === $employeeId)
+            ?: ($departmentId ? $type->rules->first(fn ($item) => (int) $item->department_id === (int) $departmentId) : null)
             ?: ($schedule ? $type->rules->first(fn ($item) => (int) $item->work_schedule_id === (int) $schedule->id) : null);
 
         if (! $rule) {
@@ -963,6 +972,7 @@ class PermissionRequestController extends Controller
             'duration_control' => $rule->duration_control,
             'max_hours' => $rule->max_hours,
             'deduction_amount' => $rule->deduction_amount,
+            'over_limit_action' => $rule->over_limit_action,
             'is_active' => $type->is_active && $rule->is_active,
         ]);
 

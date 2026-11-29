@@ -342,7 +342,7 @@ export default function UsersRolesPage({ initialTab = 'assign' }) {
   const [assignPermissionIds, setAssignPermissionIds] = useState([])
   const [permissionSearch, setPermissionSearch] = useState('')
   const [rolePermMap, setRolePermMap] = useState({})
-  const [collapsedGroups, setCollapsedGroups] = useState(new Set())
+  const [collapsedGroups, setCollapsedGroups] = useState(() => new Set(PERMISSION_MODULES.map((module) => module.key)))
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -576,49 +576,30 @@ export default function UsersRolesPage({ initialTab = 'assign' }) {
 
         const slugToId = (slug) => permissionRows.find((p) => p.slug === slug)?.id
         const slugsFor = (value) => Array.isArray(value) ? value : [value].filter(Boolean)
-        const isOn = (value) => slugsFor(value).some((slug) => {
-          const id = slugToId(slug)
-          return id != null && selectedPerms.has(id)
-        })
+        const idsFor = (value) => [...new Set(slugsFor(value).map(slugToId).filter((id) => id != null))]
+        const isOn = (value) => idsFor(value).some((id) => selectedPerms.has(id))
         const toggleSlug = (value) => {
-          const slugs = slugsFor(value)
-          const shouldTurnOff = isOn(value)
+          const ids = idsFor(value)
+          const shouldTurnOff = ids.some((id) => selectedPerms.has(id))
           setRolePermMap((prev) => {
             const cur = new Set(prev[assignRoleId] || [])
-            slugs.forEach((slug) => {
-              const id = slugToId(slug)
-              if (id == null) return
+            ids.forEach((id) => {
               if (shouldTurnOff) cur.delete(id)
               else cur.add(id)
             })
             return { ...prev, [assignRoleId]: cur }
           })
         }
-        const modSlugs = (mod, col) => mod.rows.flatMap((r) => slugsFor(r[col]))
+        const moduleIds = (mod) => [...new Set(mod.rows.flatMap((row) => (
+          CRUD_COLS.flatMap((col) => idsFor(row[col.key]))
+        )))]
 
         const toggleModuleAll = (mod) => {
-          const allSlugs = CRUD_COLS.flatMap((c) => modSlugs(mod, c.key))
-          const allOn = allSlugs.length > 0 && allSlugs.every(isOn)
+          const ids = moduleIds(mod)
+          const allOn = ids.length > 0 && ids.every((id) => selectedPerms.has(id))
           setRolePermMap((prev) => {
             const cur = new Set(prev[assignRoleId] || [])
-            allSlugs.forEach((slug) => {
-              const id = slugToId(slug)
-              if (id == null) return
-              if (allOn) cur.delete(id)
-              else cur.add(id)
-            })
-            return { ...prev, [assignRoleId]: cur }
-          })
-        }
-
-        const toggleColAll = (mod, col) => {
-          const slugs = modSlugs(mod, col)
-          const allOn = slugs.length > 0 && slugs.every(isOn)
-          setRolePermMap((prev) => {
-            const cur = new Set(prev[assignRoleId] || [])
-            slugs.forEach((slug) => {
-              const id = slugToId(slug)
-              if (id == null) return
+            ids.forEach((id) => {
               if (allOn) cur.delete(id)
               else cur.add(id)
             })
@@ -649,6 +630,8 @@ export default function UsersRolesPage({ initialTab = 'assign' }) {
 
           return { ...mod, rows }
         }).filter((mod) => mod.rows.length > 0)
+        const availablePermissionIds = [...new Set(PERMISSION_MODULES.flatMap(moduleIds))]
+        const enabledPermissionCount = availablePermissionIds.filter((id) => selectedPerms.has(id)).length
 
         const saveSelectedRole = async () => {
           if (!selectedRole || selectedRole.slug === 'super_admin') return

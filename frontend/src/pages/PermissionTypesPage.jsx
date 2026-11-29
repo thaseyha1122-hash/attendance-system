@@ -14,6 +14,8 @@ import {
 import clsx from 'clsx'
 import { api } from '../services/api'
 import AssignPermissionTypeModal, { PERM_COLORS, EMPTY_PERM_FORM } from '../components/settings/AssignPermissionTypeModal'
+import { ReportRecordCard, ResponsiveReportTable } from '../components/reports/ResponsiveReportTable'
+import { Toggle } from '../components/shared/UI'
 
 // ── Helper text ───────────────────────────────────────────────────────────────
 function Helper({ text }) {
@@ -66,10 +68,11 @@ function assignmentLabel(item) {
 
 export default function PermissionTypesPage() {
   const [types, setTypes]       = useState([])
-  const [assignmentOptions, setAssignmentOptions] = useState({ employees: [], workSchedules: [] })
+  const [assignmentOptions, setAssignmentOptions] = useState({ employees: [], workSchedules: [], departments: [] })
   const [loading, setLoading]   = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing]   = useState(null)
+  const [togglingId, setTogglingId] = useState(null)
   const [notice, setNotice]     = useState({ text: '', ok: true })
 
   const notify = (text, ok = true) => {
@@ -88,6 +91,7 @@ export default function PermissionTypesPage() {
         setAssignmentOptions({
           employees: optionsRes.data?.employees ?? [],
           workSchedules: optionsRes.data?.work_schedules ?? optionsRes.data?.workSchedules ?? [],
+          departments: optionsRes.data?.departments ?? [],
         })
       })
       .catch(() => notify('Could not load permission types.', false))
@@ -112,6 +116,32 @@ export default function PermissionTypesPage() {
   const openEdit   = (item) => { setEditing(item); setShowForm(true) }
   const closeForm  = () => { setShowForm(false); setEditing(null) }
 
+  const toggleStatus = async (item) => {
+    const current = item.isActive ?? item.is_active ?? true
+    const next = !current
+    setTogglingId(item.id)
+    setTypes((prev) => prev.map((row) => (row.id === item.id ? { ...row, isActive: next, is_active: next } : row)))
+    try {
+      await api.put(`/permission-types/${item.id}`, {
+        allowedTimes: item.allowedTimes ?? item.allowed_times ?? 1,
+        limitType: item.limitType ?? item.limit_type ?? 'per_month',
+        durationControl: item.durationControl ?? item.duration_control ?? 'any',
+        maxHours: item.maxHours ?? item.max_hours ?? null,
+        deductionAmount: item.deductionAmount ?? item.deduction_amount ?? 0,
+        overLimitAction: item.overLimitAction ?? item.over_limit_action ?? (Number(item.deductionAmount ?? item.deduction_amount ?? 0) > 0 ? 'deduct' : 'block'),
+        color: item.color || '#f59e0b',
+        description: item.description || '',
+        isActive: next,
+      })
+      notify(`${item.name} ${next ? 'enabled' : 'disabled'}.`)
+    } catch {
+      setTypes((prev) => prev.map((row) => (row.id === item.id ? { ...row, isActive: current, is_active: current } : row)))
+      notify('Could not update status.', false)
+    } finally {
+      setTogglingId(null)
+    }
+  }
+
   return (
     <div>
       {/* ── Notice toast ───────────────────────────────────────────────────── */}
@@ -124,101 +154,170 @@ export default function PermissionTypesPage() {
         </div>
       )}
 
-      {/* ══════════════ DESKTOP ══════════════════════════════════════════════ */}
-      <div className="hidden lg:block space-y-5">
-
-        <div className="space-y-5">
-          {/* Header */}
-          <div className="flex items-start justify-between">
-            <div>
-              <h2 className="text-2xl font-bold text-slate-950 dark:text-white">Permission Types</h2>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Request types are fixed. Edit only their rules, colors, and descriptions.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={load}
-                className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-              >
-                <RefreshCw size={15} /> Refresh
-              </button>
-            </div>
-          </div>
-
-          {loading && (
-            <div className="py-16 text-center text-sm text-slate-400">Loading…</div>
-          )}
-
-          {!loading && types.length === 0 && (
-            <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-slate-300 bg-white py-20 dark:border-slate-700 dark:bg-slate-900">
-              <div className="grid h-16 w-16 place-items-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800">
-                <Hammer size={28} />
-              </div>
-              <div className="text-center">
-                <p className="font-semibold text-slate-700 dark:text-slate-200">Core request types are missing</p>
-                <p className="mt-1 text-sm text-slate-400">Run migrations/seeders to restore the fixed request types.</p>
-              </div>
-            </div>
-          )}
-
-          {!loading && types.length > 0 && (
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <div className="grid grid-cols-[minmax(260px,1.4fr)_130px_150px_170px_130px_120px] gap-4 border-b border-slate-200 bg-slate-50 px-5 py-3 text-xs font-black uppercase text-slate-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-500">
-                <span>Request Type</span>
-                <span>Status</span>
-                <span>Allowed</span>
-                <span>Duration Rule</span>
-                <span>Deduction</span>
-                <span className="text-right">Action</span>
-              </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {types.map((item) => (
-                  <PermissionTypeListRow
-                    key={item.id}
-                    item={item}
-                    onEdit={() => openEdit(item)}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ══════════════ MOBILE ═══════════════════════════════════════════════ */}
-      <div className="lg:hidden space-y-4">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-slate-950 dark:text-white">Permission Types</h2>
-          <button type="button" onClick={load} className="grid h-10 w-10 place-items-center rounded-full border border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300">
-            <RefreshCw size={18} />
+      <div className="space-y-4">
+        {/* Top bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Configure request rules, limits, colors, and employee assignments.
+          </p>
+          <button
+            type="button"
+            onClick={load}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-600 shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin text-emerald-500' : ''} />
+            Refresh
           </button>
         </div>
 
-        {loading && <p className="py-10 text-center text-sm text-slate-400">Loading…</p>}
-
-        {!loading && types.length === 0 && (
-          <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-200 bg-white py-14 dark:border-slate-700 dark:bg-slate-900">
-            <div className="grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800">
-              <Hammer size={24} />
-            </div>
-            <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Core request types are missing</p>
-          </div>
-        )}
-
-        {!loading && types.length > 0 && (
-          <div className="space-y-3">
-            {types.map((item) => (
-              <MobilePermissionTypeRow
-                key={item.id}
-                item={item}
-                onEdit={() => openEdit(item)}
-              />
-            ))}
-          </div>
-        )}
+        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <ResponsiveReportTable
+            loading={loading}
+            loadingText="Loading permission types..."
+            emptyTitle="Core request types are missing"
+            emptyDescription="Run migrations/seeders to restore the fixed request types."
+            rows={types}
+            minWidthClass="min-w-[720px] lg:min-w-[920px]"
+            onRowClick={(item) => openEdit(item)}
+            columns={[
+              {
+                key: 'no',
+                label: 'No.',
+                align: 'center',
+                nowrap: true,
+                headerClass: 'w-12',
+                render: (_item, idx) => <span className="font-mono text-xs text-slate-400">{idx + 1}</span>,
+              },
+              {
+                key: 'type',
+                label: 'Request Type',
+                render: (item) => (
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <span className="h-9 w-9 shrink-0 rounded-xl shadow-xs ring-1 ring-black/5" style={{ backgroundColor: item.color || '#9ca3af' }} />
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-slate-950 dark:text-white">{item.name}</p>
+                      <p className="truncate text-xs text-slate-400">{item.description || 'Fixed request type'}</p>
+                      <p className="mt-0.5 truncate text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">{assignmentLabel(item)}</p>
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                key: 'status',
+                label: 'Status',
+                nowrap: true,
+                render: (item) => {
+                  const isActive = item.isActive ?? item.is_active ?? true
+                  return (
+                    <div className="inline-flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                      <Toggle
+                        checked={isActive}
+                        disabled={togglingId === item.id}
+                        onChange={() => toggleStatus(item)}
+                        ariaLabel={`Toggle ${item.name} status`}
+                      />
+                      <span className={clsx('text-xs font-bold', isActive ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-400')}>
+                        {isActive ? 'On' : 'Off'}
+                      </span>
+                    </div>
+                  )
+                },
+              },
+              {
+                key: 'allowed',
+                label: 'Allowed',
+                nowrap: true,
+                render: (item) => {
+                  const allowed = item.allowedTimes ?? item.allowed_times ?? 0
+                  const limit = item.limitType ?? item.limit_type ?? 'per_month'
+                  return (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+                      <Clock size={14} className="text-emerald-500" />
+                      {allowed}× {limitLabel(limit)}
+                    </span>
+                  )
+                },
+              },
+              {
+                key: 'duration',
+                label: 'Duration Rule',
+                nowrap: true,
+                desktopOnly: true,
+                render: (item) => {
+                  const control = item.durationControl ?? item.duration_control ?? 'any'
+                  const maxHours = item.maxHours ?? item.max_hours ?? null
+                  return (
+                    <span className="inline-flex rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      {durationControlLabel(control)}
+                      {control === 'hours' && maxHours ? `, max ${Number(maxHours).toFixed(2)}h` : ''}
+                    </span>
+                  )
+                },
+              },
+              {
+                key: 'deduction',
+                label: 'Deduction',
+                nowrap: true,
+                desktopOnly: true,
+                render: (item) => {
+                  const deduct = item.deductionAmount ?? item.deduction_amount ?? 0
+                  return (
+                    <span className="inline-flex items-center gap-1 text-xs font-bold tabular-nums text-slate-700 dark:text-slate-200">
+                      <CircleDollarSign size={14} className="text-emerald-500" />
+                      ${Number(deduct).toFixed(2)}
+                    </span>
+                  )
+                },
+              },
+              {
+                key: 'action',
+                label: 'Action',
+                align: 'right',
+                nowrap: true,
+                render: (item) => (
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); openEdit(item) }}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-2xs transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/40"
+                  >
+                    <Pencil size={13} />
+                    Edit
+                  </button>
+                ),
+              },
+            ]}
+            renderMobileCard={(item) => {
+              const allowed = item.allowedTimes ?? item.allowed_times ?? 0
+              const limit = item.limitType ?? item.limit_type ?? 'per_month'
+              const control = item.durationControl ?? item.duration_control ?? 'any'
+              const maxHours = item.maxHours ?? item.max_hours ?? null
+              const deduct = item.deductionAmount ?? item.deduction_amount ?? 0
+              const isActive = item.isActive ?? item.is_active ?? true
+              return (
+                <ReportRecordCard
+                  title={item.name}
+                  subtitle={assignmentLabel(item)}
+                  avatar={<span className="h-10 w-10 shrink-0 rounded-xl shadow-xs" style={{ backgroundColor: item.color || '#9ca3af' }} />}
+                  badge={
+                    <span className={clsx(
+                      'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold',
+                      isActive ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+                    )}>
+                      {isActive ? 'Active' : 'Off'}
+                    </span>
+                  }
+                  meta={[
+                    { label: 'Allowed', value: `${allowed}× ${limitLabel(limit)}` },
+                    { label: 'Deduction', value: `$${Number(deduct).toFixed(2)}` },
+                    { label: 'Duration Rule', value: `${durationControlLabel(control)}${control === 'hours' && maxHours ? `, max ${Number(maxHours).toFixed(2)}h` : ''}`, wide: true },
+                  ]}
+                  onDetails={() => openEdit(item)}
+                  detailsLabel="Edit"
+                />
+              )
+            }}
+          />
+        </div>
       </div>
 
       {/* ── Mobile-only form overlay ────────────────────────────────────────── */}
@@ -228,6 +327,7 @@ export default function PermissionTypesPage() {
             initialData={editing}
             employees={assignmentOptions.employees}
             workSchedules={assignmentOptions.workSchedules}
+            departments={assignmentOptions.departments}
             onClose={closeForm}
             onSave={handleSaveAndClose}
           />

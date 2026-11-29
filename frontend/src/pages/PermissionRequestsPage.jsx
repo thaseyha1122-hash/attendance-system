@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import clsx from 'clsx'
 import { newRequestForm, REQUEST_CATEGORIES, PERMISSION_REQUEST_TYPES, requestTypeMeta } from '../constants/permissionRequestTypes'
+import { ReportRecordCard, ResponsiveReportTable } from '../components/reports/ResponsiveReportTable'
 import { api, permissionRequestService } from '../services/api'
 import { apiError, canAccess, employeeFullName, titleCase } from '../utils/format'
 
@@ -108,12 +109,13 @@ function sameLimitPeriod(requestDate, rowDate, limitType) {
 
 function permissionUsageMeta(type, requests, employeeId, requestDate, ignoreId = null) {
   if (!type) {
-    return { allowed: 0, used: 0, remaining: 0, deduction: 0, limitType: 'per_month', isOverFreeLimit: false, isBlocked: false }
+    return { allowed: 0, used: 0, remaining: 0, deduction: 0, overLimitAction: 'block', limitType: 'per_month', isOverFreeLimit: false, isBlocked: false }
   }
 
   const allowed = allowedTimesOf(type)
   const limitType = limitTypeOf(type)
   const deduction = deductionAmountOf(type)
+  const overLimitAction = type.overLimitAction ?? type.over_limit_action ?? (deduction > 0 ? 'deduct' : 'block')
   const used = requests.filter((req) => {
     if (ignoreId && req.dbId === ignoreId) return false
     if (employeeId && req.employeeId !== employeeId) return false
@@ -128,10 +130,11 @@ function permissionUsageMeta(type, requests, employeeId, requestDate, ignoreId =
     allowed,
     used,
     remaining,
-    deduction,
+    deduction: overLimitAction === 'deduct' ? deduction : 0,
+    overLimitAction,
     limitType,
     isOverFreeLimit,
-    isBlocked: isOverFreeLimit && deduction <= 0,
+    isBlocked: isOverFreeLimit && overLimitAction === 'block',
   }
 }
 
@@ -241,6 +244,7 @@ function nextDate(iso) {
 
 function mapApiRequest(row) {
   const s = fmtSubmittedAt(row.created_at)
+  const r = fmtSubmittedAt(row.reviewed_at || (row.status !== 'pending' ? row.updated_at : null))
   return {
     dbId: row.id,
     id: row.request_code,
@@ -272,6 +276,8 @@ function mapApiRequest(row) {
     createdAt: row.created_at,
     approvedBy: row.reviewer?.name || (row.status === 'pending' ? null : 'Admin'),
     reviewedAt: row.reviewed_at,
+    reviewedDate: r.date,
+    reviewedTime: r.time,
     notes: row.admin_notes || null,
     emergency: Boolean(row.is_emergency),
   }
@@ -328,14 +334,14 @@ function StatusBadge({ status }) {
 
 function StatusChoice({ value, onChange }) {
   const options = [
-    { status: 'Pending', Icon: Clock, tone: 'amber', desc: 'Waiting for review' },
-    { status: 'Approved', Icon: Check, tone: 'emerald', desc: 'Request is allowed' },
-    { status: 'Rejected', Icon: XCircle, tone: 'rose', desc: 'Request is declined' },
+    { status: 'Pending', Icon: Clock, tone: 'amber' },
+    { status: 'Approved', Icon: Check, tone: 'emerald' },
+    { status: 'Rejected', Icon: XCircle, tone: 'rose' },
   ]
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {options.map(({ status, Icon, tone, desc }) => {
+    <div className="grid grid-cols-3 gap-2">
+      {options.map(({ status, Icon, tone }) => {
         const selected = value === status
         return (
           <button
@@ -343,42 +349,20 @@ function StatusChoice({ value, onChange }) {
             type="button"
             onClick={() => onChange(status)}
             className={clsx(
-              'group flex min-h-20 items-center gap-3 rounded-2xl border p-3 text-left transition',
-              selected && tone === 'emerald' && 'border-emerald-400 bg-emerald-50 shadow-sm shadow-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/30 dark:shadow-none',
-              selected && tone === 'rose' && 'border-rose-400 bg-rose-50 shadow-sm shadow-rose-100 dark:border-rose-700 dark:bg-rose-950/30 dark:shadow-none',
-              selected && tone === 'amber' && 'border-amber-400 bg-amber-50 shadow-sm shadow-amber-100 dark:border-amber-700 dark:bg-amber-950/30 dark:shadow-none',
-              !selected && 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-slate-900',
+              'flex h-10 items-center justify-center gap-2 rounded-xl border px-3 text-xs font-bold transition sm:text-sm',
+              selected && tone === 'emerald' && 'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-2xs dark:border-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-300',
+              selected && tone === 'rose' && 'border-rose-500 bg-rose-50 text-rose-700 shadow-2xs dark:border-rose-600 dark:bg-rose-950/30 dark:text-rose-300',
+              selected && tone === 'amber' && 'border-amber-500 bg-amber-50 text-amber-700 shadow-2xs dark:border-amber-600 dark:bg-amber-950/30 dark:text-amber-300',
+              !selected && 'border-slate-200 bg-slate-50/70 text-slate-600 hover:border-slate-300 hover:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300',
             )}
           >
-            <span className={clsx(
-              'grid h-11 w-11 shrink-0 place-items-center rounded-xl transition',
-              tone === 'emerald' && (selected ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300'),
-              tone === 'rose' && (selected ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300'),
-              tone === 'amber' && (selected ? 'bg-amber-500 text-white' : 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-300'),
-            )}>
-              <Icon size={19} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className={clsx(
-                'block text-sm font-black',
-                selected && tone === 'emerald' && 'text-emerald-800 dark:text-emerald-200',
-                selected && tone === 'rose' && 'text-rose-800 dark:text-rose-200',
-                selected && tone === 'amber' && 'text-amber-800 dark:text-amber-200',
-                !selected && 'text-slate-700 dark:text-slate-200',
-              )}>
-                {status}
-              </span>
-              <span className="mt-0.5 block text-xs font-semibold text-slate-400 dark:text-slate-500">{desc}</span>
-            </span>
-            <span className={clsx(
-              'grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 transition',
-              selected && tone === 'emerald' && 'border-emerald-600 bg-emerald-600 text-white',
-              selected && tone === 'rose' && 'border-rose-600 bg-rose-600 text-white',
-              selected && tone === 'amber' && 'border-amber-500 bg-amber-500 text-white',
-              !selected && 'border-slate-300 bg-white text-transparent dark:border-slate-600 dark:bg-slate-900',
-            )}>
-              <Check size={12} />
-            </span>
+            <Icon size={15} className={clsx(
+              selected && tone === 'emerald' && 'text-emerald-600 dark:text-emerald-400',
+              selected && tone === 'rose' && 'text-rose-600 dark:text-rose-400',
+              selected && tone === 'amber' && 'text-amber-600 dark:text-amber-400',
+              !selected && 'text-slate-400',
+            )} />
+            <span>{status}</span>
           </button>
         )
       })}
@@ -705,209 +689,289 @@ export default function PermissionRequestsPage({ user, pendingRequestType, onCle
         </div>
       )}
 
-      {/* ══════════════ DESKTOP ══════════════════════════════════════════════ */}
-      <div className="hidden lg:block space-y-5">
-        {/* ── Desktop inline form (replaces list when showForm=true) ───────── */}
-        {/* ── List view (hidden while form is open) ───────────────────────── */}
-        <div className="space-y-5">
-        {/* Header */}
-        <div className="flex items-start justify-between">
-          <div>
-            <h2 className="text-2xl font-bold text-slate-950 dark:text-white">Requests Overview</h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Manage and track all employee requests in one place.</p>
-          </div>
-          <div className="flex items-center gap-2">
-            {canSubmit && (
-              <button
-                type="button"
-                onClick={() => openForm(defaultType())}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700"
-              >
-                <Plus size={16} />
-                New Request
-              </button>
-            )}
-            <button type="button" onClick={load} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
-              <RefreshCw size={15} />
-              Refresh
-            </button>
-          </div>
-        </div>
-
+      {/* ══════════════ DESKTOP & TABLET ══════════════════════════════════════ */}
+      <div className="hidden md:block space-y-4">
         {/* Stats row */}
-        <div className="grid grid-cols-5 gap-4">
+        <div className={clsx('grid grid-cols-2 gap-3', stats.cats.length >= 4 ? 'lg:grid-cols-5' : 'lg:grid-cols-4')}>
           {stats.cats.map(({ label, count, pending }) => (
             <DesktopStatCard key={label} label={label} count={count} pending={pending} />
           ))}
           <DesktopStatCard label="Total Requests" count={stats.total} pending={stats.totalPending} total />
         </div>
 
-        {/* Main content: table + detail panel */}
-        <div className="flex gap-5 transition-all">
-          {/* Table section */}
-          <div className="min-w-0 flex-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            {/* Tab bar */}
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 dark:border-slate-800">
-              <div className="flex gap-1">
-                {['All', 'Pending', 'Approved', 'Rejected'].map((tab) => (
+        {/* Main content: table */}
+        <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          {/* Tab bar + primary actions */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-2 dark:border-slate-800">
+            <div className="flex flex-wrap gap-1">
+              {['All', 'Pending', 'Approved', 'Rejected'].map((tab) => {
+                const tabCount = tab === 'All' ? requests.length : requests.filter((r) => r.status === tab).length
+                return (
                   <button
                     key={tab}
                     type="button"
                     onClick={() => setStatusTab(tab)}
                     className={clsx(
-                      'h-12 px-4 text-sm font-semibold transition border-b-2',
+                      'inline-flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-bold transition',
                       statusTab === tab
-                        ? 'border-emerald-600 text-emerald-600 dark:text-emerald-400'
-                        : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200',
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                        : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200',
                     )}
                   >
-                    {tab} Requests
+                    <span>{tab}</span>
+                    <span className={clsx(
+                      'rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums',
+                      statusTab === tab ? 'bg-white text-emerald-700 shadow-2xs dark:bg-slate-900 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+                    )}>
+                      {tabCount}
+                    </span>
                   </button>
-                ))}
-              </div>
+                )
+              })}
             </div>
-
-            {/* Filter bar */}
-            <div className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-5 py-3 dark:border-slate-800">
-              <FilterSelect label="Request Type" value={typeFilter} onChange={setTypeFilter}>
-                <option value="">All Types</option>
-                {PERMISSION_REQUEST_TYPES.map((t) => <option key={t.id} value={t.id}>{t.id}</option>)}
-              </FilterSelect>
-              {canViewAll && (
-                <FilterSelect label="Department" value={deptFilter} onChange={setDeptFilter}>
-                  <option value="">All Departments</option>
-                  {departments.map((d) => <option key={d} value={d}>{d}</option>)}
-                </FilterSelect>
-              )}
-              <div>
-                <p className="mb-1 text-xs font-semibold text-slate-500">Date Range</p>
-                <div className="flex items-center gap-1.5">
-                  <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className={filterInputCls} />
-                  <span className="text-xs text-slate-400">–</span>
-                  <input type="date" value={dateTo} min={dateFrom} onChange={(e) => setDateTo(e.target.value)} className={filterInputCls} />
-                </div>
-              </div>
-              <button type="button" onClick={resetFilters} className="h-9 rounded-lg border border-slate-200 px-4 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
-                Reset
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={load}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-600 shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <RefreshCw size={14} />
+                Refresh
               </button>
-              <div className="ml-auto flex items-end">
-                <div className="relative">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder="Search requests..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="h-9 rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Table */}
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-400 dark:bg-slate-950 dark:text-slate-500">
-                  <tr>
-                    <th className="px-5 py-3">Request</th>
-                    {canViewAll && <th className="px-5 py-3">Employee</th>}
-                    <th className="px-5 py-3">Type</th>
-                    <th className="px-5 py-3">Duration / Date</th>
-                    <th className="px-5 py-3">Status</th>
-                    <th className="px-5 py-3">Requested On</th>
-                    <th className="px-5 py-3">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {loading && (
-                    <tr><td colSpan={canViewAll ? 7 : 6} className="px-5 py-10 text-center text-sm text-slate-400">Loading…</td></tr>
-                  )}
-                  {!loading && filtered.length === 0 && (
-                    <tr><td colSpan={canViewAll ? 7 : 6} className="px-5 py-12 text-center text-sm text-slate-400">No requests found.</td></tr>
-                  )}
-                  {filtered.map((req) => {
-                    const tc = typeColor(req.type)
-                    const meta = requestTypeMeta(req.type)
-                    const Icon = meta.icon
-                    const isOwn = req.employeeId === employeeId
-                    const canEdit = canViewAll || (canSubmit && isOwn && req.status === 'Pending')
-                    const canCancel = canSubmit && isOwn && req.status === 'Pending'
-                    const isActive = selected?.dbId === req.dbId
-                    return (
-                      <tr
-                        key={req.dbId}
-                        className={clsx('cursor-pointer transition', isActive ? 'bg-emerald-50 dark:bg-emerald-950/20' : 'hover:bg-slate-50 dark:hover:bg-slate-950/50')}
-                        onClick={() => setSelected(req)}
-                      >
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-3">
-                            <div className={clsx('grid h-9 w-9 shrink-0 place-items-center rounded-lg', tc.bg, tc.text)}>
-                              <Icon size={15} />
-                            </div>
-                            <div>
-                              <p className="font-semibold text-slate-900 dark:text-white">{req.type}</p>
-                              <p className="text-[11px] text-slate-400">{req.id}</p>
-                            </div>
-                          </div>
-                        </td>
-                        {canViewAll && (
-                          <td className="px-5 py-4">
-                            <p className="font-medium text-slate-700 dark:text-slate-200">{req.employeeName}</p>
-                            <p className="text-[11px] text-slate-400">{req.department}</p>
-                          </td>
-                        )}
-                        <td className="px-5 py-4">
-                          <span className={clsx('inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold', tc.bg, tc.text)}>{req.type}</span>
-                        </td>
-                        <td className="px-5 py-4">
-                          <p className="font-medium text-slate-700 dark:text-slate-200">{req.dateRange}</p>
-                          <p className="text-[11px] text-slate-400">{req.duration}</p>
-                        </td>
-                        <td className="px-5 py-4"><StatusBadge status={req.status} /></td>
-                        <td className="px-5 py-4">
-                          <p className="text-slate-700 dark:text-slate-200">{req.submittedAt}</p>
-                          <p className="text-[11px] text-slate-400">{req.submittedTime}</p>
-                        </td>
-                        <td className="px-5 py-4" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center gap-2">
-                            <ActionBtn label="View" onClick={() => setSelected(req)}>
-                              <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                              View
-                            </ActionBtn>
-                            {canEdit && (
-                              <ActionBtn label="Edit" success onClick={() => openEdit(req)}>
-                                <Pencil size={13} />
-                                Edit
-                              </ActionBtn>
-                            )}
-                            {canCancel && (
-                                <ActionBtn label="Delete" danger onClick={() => deleteRequest(req)}>
-                                  <Trash2 size={13} />
-                                </ActionBtn>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Footer */}
-            <div className="border-t border-slate-100 px-5 py-3 text-xs text-slate-400 dark:border-slate-800">
-              Showing {filtered.length} of {requests.length} requests
+              {canSubmit && (
+                <button
+                  type="button"
+                  onClick={() => openForm(defaultType())}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white shadow-md shadow-emerald-600/20 transition hover:bg-emerald-700"
+                >
+                  <Plus size={15} />
+                  New Request
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Detail panel */}
+          {/* Filter bar */}
+          <div className="flex flex-wrap items-end gap-3 border-b border-slate-100 bg-slate-50/50 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-950/30">
+            <div className="min-w-[190px] flex-1">
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Search</label>
+              <div className="relative">
+                <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search requests..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                />
+              </div>
+            </div>
+            <div className="w-full sm:w-44">
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Request Type</label>
+              <select
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              >
+                <option value="">All Types</option>
+                {PERMISSION_REQUEST_TYPES.map((t) => <option key={t.id} value={t.id}>{t.id}</option>)}
+              </select>
+            </div>
+            {canViewAll && (
+              <div className="w-full sm:w-44">
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Department</label>
+                <select
+                  value={deptFilter}
+                  onChange={(e) => setDeptFilter(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                >
+                  <option value="">All Departments</option>
+                  {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+                </select>
+              </div>
+            )}
+            <div className="w-full sm:w-40">
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">From Date</label>
+              <input
+                type="date"
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              />
+            </div>
+            <div className="w-full sm:w-40">
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">To Date</label>
+              <input
+                type="date"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <X size={13} />
+              Reset
+            </button>
+          </div>
+
+          {/* Table */}
+            <ResponsiveReportTable
+              loading={loading}
+              loadingText="Loading requests..."
+              emptyTitle="No requests found."
+              rows={filtered}
+              rowKey={(req) => req.dbId}
+              selectedRowKey={selected?.dbId}
+              minWidthClass="min-w-[680px] lg:min-w-[1040px]"
+              onRowClick={(req) => setSelected(req)}
+              columns={[
+                {
+                  key: 'no',
+                  label: 'No.',
+                  align: 'center',
+                  nowrap: true,
+                  headerClass: 'w-12',
+                  render: (_req, idx) => <span className="font-mono text-xs text-slate-400">{idx + 1}</span>,
+                },
+                {
+                  key: 'request',
+                  label: 'Request',
+                  render: (req) => {
+                    const tc = typeColor(req.type)
+                    const meta = requestTypeMeta(req.type)
+                    const Icon = meta.icon
+                    return (
+                      <div className="flex items-center gap-3">
+                        <div className={clsx('grid h-9 w-9 shrink-0 place-items-center rounded-xl', tc.bg, tc.text)}>
+                          <Icon size={15} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate font-bold text-slate-900 dark:text-white">{req.type}</p>
+                          <p className="whitespace-nowrap font-mono text-[11px] text-slate-400">{req.id}</p>
+                        </div>
+                      </div>
+                    )
+                  },
+                },
+                ...(canViewAll ? [{
+                  key: 'employee',
+                  label: 'Employee',
+                  render: (req) => (
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-slate-800 dark:text-slate-100">{req.employeeName}</p>
+                      <p className="truncate text-[11px] text-slate-400">{req.department}</p>
+                    </div>
+                  ),
+                }] : []),
+                {
+                  key: 'duration',
+                  label: 'Duration / Date',
+                  nowrap: true,
+                  render: (req) => (
+                    <div>
+                      <p className="font-semibold text-slate-800 dark:text-slate-200">{req.dateRange}</p>
+                      <p className="text-[11px] text-slate-400">{req.duration}</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'status',
+                  label: 'Status',
+                  nowrap: true,
+                  render: (req) => <StatusBadge status={req.status} />,
+                },
+                {
+                  key: 'requested_on',
+                  label: 'Requested On',
+                  nowrap: true,
+                  desktopOnly: true,
+                  render: (req) => (
+                    <div>
+                      <p className="text-slate-700 dark:text-slate-200">{req.submittedAt}</p>
+                      <p className="text-[11px] text-slate-400">{req.submittedTime}</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'updated_by',
+                  label: 'Updated By',
+                  nowrap: true,
+                  desktopOnly: true,
+                  render: (req) => (
+                    req.approvedBy ? (
+                      <div>
+                        <p className="font-semibold text-slate-700 dark:text-slate-200">{req.approvedBy}</p>
+                        <p className="text-[11px] text-slate-400">
+                          {req.reviewedDate !== '-' ? `${req.reviewedDate} · ${req.reviewedTime}` : '-'}
+                        </p>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-400">-</span>
+                    )
+                  ),
+                },
+                {
+                  key: 'action',
+                  label: 'Action',
+                  align: 'right',
+                  nowrap: true,
+                  render: (req) => {
+                    const isOwn = req.employeeId === employeeId
+                    const canEdit = canViewAll || (canSubmit && isOwn && req.status === 'Pending')
+                    const canCancel = canSubmit && isOwn && req.status === 'Pending'
+                    return (
+                      <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                        <ActionBtn label="View" onClick={() => setSelected(req)}>
+                          <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                          View
+                        </ActionBtn>
+                        {canEdit && (
+                          <ActionBtn label="Edit" success onClick={() => openEdit(req)}>
+                            <Pencil size={13} />
+                            Edit
+                          </ActionBtn>
+                        )}
+                        {canCancel && (
+                          <ActionBtn label="Delete" danger onClick={() => deleteRequest(req)}>
+                            <Trash2 size={13} />
+                          </ActionBtn>
+                        )}
+                      </div>
+                    )
+                  },
+                },
+              ]}
+              renderMobileCard={(req) => (
+                <ReportRecordCard
+                  title={req.type}
+                  subtitle={canViewAll ? `${req.employeeName} · ${req.id}` : req.id}
+                  badge={<StatusBadge status={req.status} />}
+                  meta={[
+                    { label: 'Date', value: req.dateRange },
+                    { label: 'Duration', value: req.duration },
+                    ...(req.approvedBy ? [{ label: 'Updated By', value: `${req.approvedBy} · ${req.reviewedDate} ${req.reviewedTime}` }] : []),
+                  ]}
+                  onDetails={() => selectRow(req)}
+                />
+              )}
+            />
+
+            {/* Footer */}
+            <div className="border-t border-slate-100 px-5 py-3 text-xs font-medium text-slate-400 dark:border-slate-800">
+              Showing {filtered.length} of {requests.length} requests
+            </div>
         </div>
-        </div> {/* end list-view wrapper */}
-      </div>   {/* end hidden lg:block */}
+      </div>
 
       {/* ══════════════ MOBILE ═══════════════════════════════════════════════ */}
       {selected && !showMobileDetail && (
-        <div className="fixed inset-0 z-[60] hidden items-center justify-center overflow-y-auto bg-slate-950/45 p-6 backdrop-blur-sm lg:flex">
+        <div className="fixed inset-0 z-[60] hidden items-center justify-center overflow-y-auto bg-slate-950/45 p-6 backdrop-blur-sm md:flex">
           <DesktopDetailPanel
             req={selected}
             canApprove={canApprove}
@@ -923,8 +987,14 @@ export default function PermissionRequestsPage({ user, pendingRequestType, onCle
       )}
 
       {showForm && (
-        <div className="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-6 backdrop-blur-sm lg:flex">
-          <div className="max-h-[92vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-950">
+        <div
+          className="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm md:flex"
+          onClick={() => { if (!submitting) { setShowForm(false); setEditingId(null) } }}
+        >
+          <div
+            className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
             <DesktopFormView
               form={form}
               setForm={setForm}
@@ -943,7 +1013,7 @@ export default function PermissionRequestsPage({ user, pendingRequestType, onCle
         </div>
       )}
 
-      <div className="lg:hidden">
+      <div className="md:hidden">
         {/* Mobile detail overlay */}
         {showMobileDetail && selected && (
           <MobileDetailSheet
@@ -1028,7 +1098,7 @@ export default function PermissionRequestsPage({ user, pendingRequestType, onCle
 
       {/* ── Mobile-only form overlay ─────────────────────────────────────── */}
       {showForm && (
-        <div className="lg:hidden">
+        <div className="md:hidden">
           <RequestPermissionFormModal
             form={form}
             setForm={setForm}
@@ -1047,58 +1117,134 @@ export default function PermissionRequestsPage({ user, pendingRequestType, onCle
       )}
 
       {statusConfirm && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-950/45 p-4 backdrop-blur-sm">
-          <div className="my-auto w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center overflow-y-auto bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => { if (!statusSubmitting) { setStatusConfirm(null); setStatusReason('') } }}
+        >
+          <div
+            className="w-full max-w-md overflow-hidden rounded-t-3xl border border-slate-200/80 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header banner */}
             <div className={clsx(
-              'mx-auto grid h-12 w-12 place-items-center rounded-full',
-              statusConfirm.status === 'Approved'
-                ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300'
-                : 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-300',
+              'flex items-center justify-between gap-3 border-b px-5 py-4',
+              statusConfirmIsApproval
+                ? 'border-emerald-100 bg-emerald-50/70 dark:border-emerald-950/50 dark:bg-emerald-950/30'
+                : 'border-rose-100 bg-rose-50/70 dark:border-rose-950/50 dark:bg-rose-950/30',
             )}>
-              {statusConfirm.status === 'Approved' ? <Check size={22} /> : <XCircle size={22} />}
-            </div>
-            <h4 className="mt-4 text-center text-lg font-black text-slate-950 dark:text-white">
-              {statusConfirmIsApproval ? 'Confirm approval?' : 'Confirm rejection?'}
-            </h4>
-            <p className="mt-2 text-center text-sm font-medium leading-6 text-slate-500 dark:text-slate-400">
-              Are you sure you want to {statusConfirmAction} this {statusConfirm.req.type} request for {statusConfirmEmployee}?
-            </p>
-            <div className="mt-4 text-left">
-              <label className="mb-2 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                HR Reason <span className="text-rose-500">*</span>
-              </label>
-              <textarea
-                value={statusReason}
-                onChange={(event) => setStatusReason(event.target.value)}
-                placeholder={statusConfirmIsApproval ? 'Enter the approval note for this request...' : 'Enter the rejection reason for this request...'}
-                maxLength={500}
-                className="min-h-24 w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              <div className="flex items-center gap-3">
+                <div className={clsx(
+                  'grid h-10 w-10 shrink-0 place-items-center rounded-xl',
+                  statusConfirmIsApproval
+                    ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/25'
+                    : 'bg-rose-600 text-white shadow-sm shadow-rose-600/25',
+                )}>
+                  {statusConfirmIsApproval ? <Check size={20} /> : <XCircle size={20} />}
+                </div>
+                <div>
+                  <h4 className="text-base font-extrabold tracking-tight text-slate-950 dark:text-white">
+                    {statusConfirmIsApproval ? 'Approve Request' : 'Reject Request'}
+                  </h4>
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {statusConfirmIsApproval ? 'Confirm approval and add an HR note' : 'Provide a clear reason for rejection'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
                 disabled={statusSubmitting}
-                autoFocus
-              />
-              <p className="mt-1 text-right text-xs font-semibold text-slate-400">{statusReason.length}/500</p>
+                onClick={() => { setStatusConfirm(null); setStatusReason('') }}
+                className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-white/80 hover:text-slate-700 dark:hover:bg-slate-800"
+                aria-label="Close"
+              >
+                <X size={16} />
+              </button>
             </div>
-            <div className="mt-5 grid grid-cols-2 gap-3">
+
+            <div className="space-y-4 p-5">
+              {/* Request summary pill card */}
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-sm font-bold text-slate-900 dark:text-white">{statusConfirmEmployee}</span>
+                  <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700">
+                    {statusConfirm.req.type}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {statusConfirm.req.dateRange} · {statusConfirm.req.duration}
+                </p>
+              </div>
+
+              {/* Quick-fill chips */}
+              <div>
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-400">Quick Note</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(statusConfirmIsApproval
+                    ? ['Approved as requested', 'Verified with schedule', 'Approved by HR']
+                    : ['Insufficient notice', 'Missing supporting proof', 'Exceeds allowed limit']
+                  ).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      disabled={statusSubmitting}
+                      onClick={() => setStatusReason(preset)}
+                      className={clsx(
+                        'rounded-lg border px-2.5 py-1 text-xs font-semibold transition',
+                        statusReason === preset
+                          ? statusConfirmIsApproval
+                            ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                            : 'border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
+                      )}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* HR Reason textarea */}
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                    HR Reason <span className="text-rose-500">*</span>
+                  </label>
+                  <span className="text-[11px] font-semibold tabular-nums text-slate-400">{statusReason.length}/500</span>
+                </div>
+                <textarea
+                  value={statusReason}
+                  onChange={(event) => setStatusReason(event.target.value)}
+                  placeholder={statusConfirmIsApproval ? 'Enter the approval note for this request...' : 'Enter the rejection reason for this request...'}
+                  maxLength={500}
+                  className="min-h-24 w-full resize-none rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  disabled={statusSubmitting}
+                  autoFocus
+                />
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="grid grid-cols-2 gap-2.5 border-t border-slate-100 bg-slate-50/60 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-900">
               <button
                 type="button"
                 onClick={() => { setStatusConfirm(null); setStatusReason('') }}
-                className="h-12 rounded-xl border border-slate-200 bg-white text-sm font-black text-slate-600 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                className="h-11 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 disabled={statusSubmitting}
               >
-                Back
+                Cancel
               </button>
               <button
                 type="button"
                 onClick={() => updateStatus(statusConfirm.req, statusConfirm.status)}
                 className={clsx(
-                  'h-12 rounded-xl text-sm font-black text-white shadow-lg transition disabled:opacity-60',
-                  statusConfirm.status === 'Approved'
-                    ? 'bg-emerald-600 shadow-emerald-600/25 hover:bg-emerald-700'
-                    : 'bg-rose-600 shadow-rose-600/25 hover:bg-rose-700',
+                  'h-11 rounded-xl text-sm font-bold text-white shadow-md transition disabled:opacity-50',
+                  statusConfirmIsApproval
+                    ? 'bg-emerald-600 shadow-emerald-600/20 hover:bg-emerald-700'
+                    : 'bg-rose-600 shadow-rose-600/20 hover:bg-rose-700',
                 )}
                 disabled={statusSubmitting || !statusReason.trim()}
               >
-                {statusSubmitting ? 'Confirming...' : (statusConfirmIsApproval ? 'Approve' : 'Reject')}
+                {statusSubmitting ? 'Confirming…' : (statusConfirmIsApproval ? 'Approve Request' : 'Reject Request')}
               </button>
             </div>
           </div>
@@ -1150,26 +1296,27 @@ function DesktopFormView({ form, setForm, replacementOptions, permissionTypes = 
   const allowance = permissionUsageMeta(selectedType, requests, employeeId, form.date, editingId)
 
   return (
-    <div className="space-y-5">
-      {/* ── Page header ──────────────────────────────────────────────── */}
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40">
-          <ChevronRight size={24} className="rotate-180" />
+    <form onSubmit={onSubmit} className="flex max-h-[90vh] flex-col overflow-hidden bg-white dark:bg-slate-900">
+      {/* ── Header ── */}
+      <div className="flex shrink-0 items-center justify-between border-b border-slate-200/80 px-6 py-4 dark:border-slate-800">
+        <h2 className="text-base font-bold text-slate-900 dark:text-white">
+          {isEdit ? 'Edit Permission Request' : 'New Permission Request'}
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={submitting}
+          className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
+          aria-label="Close"
+        >
+          <X size={17} />
         </button>
-        <div>
-          <h2 className="text-2xl font-bold text-slate-950 dark:text-white">{isEdit ? 'Edit Request' : 'New Request'}</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">{isEdit ? 'Update request details and status.' : 'Choose what you need, when you need it, then submit for approval.'}</p>
-        </div>
       </div>
 
-      {/* ── 2-column layout ──────────────────────────────────────────── */}
-      <form onSubmit={onSubmit} className="grid gap-6 xl:grid-cols-[1fr_320px]">
-
-        {/* ── Left: form card ─────────────────────────────────────────── */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="space-y-6">
-
-            {/* Request Type */}
+      {/* ── Form Body ── */}
+      <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+        <div>
+          <FormField label="Request Type *">
             <PermissionTypePicker
               permissionTypes={permissionTypes}
               value={form.type}
@@ -1179,213 +1326,190 @@ function DesktopFormView({ form, setForm, replacementOptions, permissionTypes = 
               requestDate={form.date}
               editingId={editingId}
             />
-
-            {selectedType && (
+          </FormField>
+          {selectedType && (
+            <div className="mt-2">
               <PermissionAllowanceNotice type={selectedType} allowance={allowance} />
-            )}
+            </div>
+          )}
+        </div>
 
-            {false && (<>
-            {/* Covered By */}
-            <div>
-              <FieldLabel text="Cover Person" optional />
-              <button
-                type="button"
-                onClick={() => setForm((f) => ({ ...f, replacementEmployeeId: '' }))}
-                className={clsx(
-                  'mb-3 flex w-full items-center gap-4 rounded-xl border-2 px-4 py-3.5 text-left transition',
-                  !form.replacementEmployeeId
-                    ? 'border-emerald-500 bg-emerald-50 dark:border-emerald-600 dark:bg-emerald-950/30'
-                    : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-950 dark:hover:border-slate-600',
-                )}
-              >
-                <span className={clsx('grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-dashed transition', !form.replacementEmployeeId ? 'border-emerald-500 bg-emerald-100 text-emerald-600 dark:border-emerald-400 dark:bg-emerald-950/50 dark:text-emerald-400' : 'border-slate-300 bg-slate-50 text-slate-400 dark:border-slate-600 dark:bg-slate-900')}>
-                  <UserRound size={16} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className={clsx('text-sm font-bold', !form.replacementEmployeeId ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-600 dark:text-slate-400')}>No Cover</p>
-                  <p className="text-xs text-slate-400">Skip this if nobody needs to cover your work</p>
-                </div>
-                <span className={clsx('grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 transition', !form.replacementEmployeeId ? 'border-emerald-600 bg-emerald-600' : 'border-slate-300 dark:border-slate-600')}>
-                  {!form.replacementEmployeeId && <Check size={11} className="text-white" />}
-                </span>
-              </button>
-              <div className={clsx('rounded-xl border-2 p-3 transition', form.replacementEmployeeId ? 'border-emerald-500 bg-emerald-50/50 dark:border-emerald-600 dark:bg-emerald-950/20' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950')}>
-                <p className="mb-2 text-xs font-bold text-slate-500 dark:text-slate-400">Choose a cover person only if needed</p>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-emerald-600 dark:text-emerald-400"><UserRound size={17} /></span>
-                  <select className="h-12 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-10 pr-10 text-sm font-semibold text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-white" value={form.replacementEmployeeId || ''} onChange={(e) => setForm((f) => ({ ...f, replacementEmployeeId: e.target.value }))}>
-                    <option value="">Choose a cover person…</option>
-                    {replacementOptions.map((e) => <option key={e.id} value={e.id}>{employeeFullName(e)}</option>)}
-                  </select>
-                  <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                </div>
-                {form.replacementEmployeeId && (
-                  <button type="button" onClick={() => setForm((f) => ({ ...f, replacementEmployeeId: '' }))} className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-rose-500 hover:text-rose-700 dark:text-rose-400">
-                    <X size={12} /> Clear selection
+        {!singleTimeRequest && !dateOnlyRequest && (
+          <FormField label="Duration *">
+            <div className="grid grid-cols-3 gap-2">
+              {durationOptionsForType(form.type, durationControl).map((item) => {
+                const DIcon = item.icon
+                const sel = form.durationType === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setDurationType(item.id)}
+                    className={clsx(
+                      'flex h-10 items-center justify-center gap-2 rounded-lg border text-xs font-semibold transition',
+                      sel
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-700 dark:border-emerald-500 dark:bg-emerald-950/30 dark:text-emerald-300'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300',
+                    )}
+                  >
+                    <DIcon size={14} />
+                    <span>{item.label}</span>
                   </button>
-                )}
-              </div>
+                )
+              })}
             </div>
+          </FormField>
+        )}
 
-            </>)}
+        {dateOnlyRequest && (
+          <FormField label="Date *">
+            <input type="date" className={desktopDateCls} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value, dateEnd: e.target.value, durationType: 'single_day', time: '', timeTo: '' }))} required />
+          </FormField>
+        )}
 
-            {/* Duration Type */}
-            {!singleTimeRequest && !dateOnlyRequest && (
-            <div>
-              <FieldLabel text="Request Duration" required />
-              <div className="grid grid-cols-3 gap-3">
-                {durationOptionsForType(form.type, durationControl).map((item) => {
-                  const DIcon = item.icon
-                  const sel = form.durationType === item.id
-                  return (
-                    <button key={item.id} type="button" onClick={() => setDurationType(item.id)} className={clsx('flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition', sel ? 'border-emerald-500 bg-emerald-50 shadow-sm dark:border-emerald-600 dark:bg-emerald-950/30' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-950')}>
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300"><DIcon size={17} /></span>
-                      <span className="flex-1 text-sm font-bold text-slate-900 dark:text-white">{item.label}</span>
-                      <span className={clsx('grid h-5 w-5 shrink-0 place-items-center rounded-full border-2', sel ? 'border-emerald-600' : 'border-slate-300 dark:border-slate-600')}>{sel && <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />}</span>
+        {!dateOnlyRequest && form.durationType === 'single_day' && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <FormField label="Date *">
+                <input type="date" className={desktopDateCls} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value, dateEnd: e.target.value }))} required />
+              </FormField>
+              <FormField label="Day Coverage *">
+                <div className="grid grid-cols-2 gap-2">
+                  {['Full Day', 'Half Day'].map((part) => (
+                    <button
+                      key={part}
+                      type="button"
+                      onClick={() => setForm((f) => ({ ...f, dayPart: part, time: part === 'Half Day' ? (f.time || '') : '' }))}
+                      className={clsx(
+                        'h-10 rounded-lg border text-xs font-semibold transition',
+                        form.dayPart === part
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-700 dark:border-emerald-500 dark:bg-emerald-950/30 dark:text-emerald-300'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300',
+                      )}
+                    >
+                      {part}
                     </button>
-                  )
-                })}
-              </div>
+                  ))}
+                </div>
+              </FormField>
             </div>
-            )}
-
-            {/* Date / Time section */}
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/20">
-              {dateOnlyRequest && (
-                <div className="space-y-4">
-                  <FormField label="Date *"><input type="date" className={mobileDateCls} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value, dateEnd: e.target.value, durationType: 'single_day', time: '', timeTo: '' }))} required /></FormField>
-                </div>
-              )}
-              {!dateOnlyRequest && form.durationType === 'single_day' && (
-                <div className="space-y-4">
-                  <FormField label="Date *"><input type="date" className={mobileDateCls} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value, dateEnd: e.target.value }))} required /></FormField>
-                  <div className="grid grid-cols-2 gap-3">
-                    {['Full Day', 'Half Day'].map((part) => (
-                      <button key={part} type="button" onClick={() => setForm((f) => ({ ...f, dayPart: part, time: part === 'Half Day' ? (f.time || '') : '' }))} className={clsx('h-12 rounded-xl border text-sm font-bold transition', form.dayPart === part ? 'border-emerald-500 bg-white text-emerald-700 shadow-sm' : 'border-slate-200 bg-white/70 text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300')}>{part}</button>
-                    ))}
-                  </div>
-                  {form.dayPart === 'Half Day' && (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/60 dark:bg-amber-950/20">
-                      <FormField label="Go To Work Time *">
-                        <input type="time" className={mobileDateCls} value={form.time || ''} onChange={(e) => setForm((f) => ({ ...f, time: e.target.value, timeTo: '' }))} required />
-                      </FormField>
-                    </div>
-                  )}
-                </div>
-              )}
-              {!dateOnlyRequest && form.durationType === 'multiple_day' && (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <FormField label="Leave Start Date *"><input type="date" className={mobileDateCls} value={form.date} onChange={(e) => setForm((f) => { const dateEnd = f.dateEnd && f.dateEnd < e.target.value ? '' : f.dateEnd; return { ...f, date: e.target.value, dateEnd, returnDate: f.returnDate && dateEnd && f.returnDate > dateEnd ? f.returnDate : '' } })} required /></FormField>
-                    <FormField label="Leave End Date *"><input type="date" className={mobileDateCls} value={form.dateEnd} min={form.date} onChange={(e) => setForm((f) => ({ ...f, dateEnd: e.target.value, returnDate: f.returnDate && f.returnDate > e.target.value ? f.returnDate : '' }))} required /></FormField>
-                  </div>
-                  <FormField label="Expected Return Date *"><input type="date" className={mobileDateCls} value={form.returnDate || ''} min={nextDate(form.dateEnd)} onChange={(e) => setForm((f) => ({ ...f, returnDate: e.target.value }))} required /></FormField>
-                  <ReadOnlyTotal label="Total Days" value={totalDays} suffix="Day(s)" />
-                </div>
-              )}
-              {!dateOnlyRequest && form.durationType === 'hours' && (
-                <div className="space-y-4">
-                  <FormField label="Date *"><input type="date" className={mobileDateCls} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value, dateEnd: e.target.value }))} required /></FormField>
-                  {singleTimeRequest ? (
-                    <FormField label={`${form.type === 'Late Check In' ? 'Requested Check-In' : 'Requested Check-Out'} Time *`}>
-                      <input type="time" className={mobileDateCls} value={form.time || ''} onChange={(e) => setForm((f) => ({ ...f, time: e.target.value, timeTo: '' }))} required />
-                    </FormField>
-                  ) : (
-                    <>
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <FormField label="Start Time *"><input type="time" className={mobileDateCls} value={form.time || ''} onChange={(e) => setForm((f) => ({ ...f, time: e.target.value }))} required /></FormField>
-                        <FormField label="End Time *"><input type="time" className={mobileDateCls} value={form.timeTo || ''} onChange={(e) => setForm((f) => ({ ...f, timeTo: e.target.value }))} required /></FormField>
-                      </div>
-                      <ReadOnlyTotal label="Total Hours" value={totalHours} suffix="Hour(s)" invalid={form.time && form.timeTo && totalHours <= 0} />
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Reason */}
-            <FormField label="Reason *">
-              <textarea className="min-h-28 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white" placeholder="Write reason..." value={form.reason || ''} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} maxLength={500} required />
-              <p className="mt-1 text-right text-xs font-medium text-slate-500">{(form.reason || '').length}/500</p>
-            </FormField>
-
-            {isEdit && canManageStatus && (
-              <FormField label="Request Status *">
-                <StatusChoice value={form.status || 'Pending'} onChange={(status) => setForm((f) => ({ ...f, status }))} />
+            {form.dayPart === 'Half Day' && (
+              <FormField label="Go To Work Time *">
+                <input type="time" className={desktopDateCls} value={form.time || ''} onChange={(e) => setForm((f) => ({ ...f, time: e.target.value, timeTo: '' }))} required />
               </FormField>
             )}
           </div>
-        </div>
+        )}
 
-        {/* ── Right: summary + actions ────────────────────────────────── */}
-        <div className="flex flex-col gap-4">
-          {/* Summary card */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <p className="mb-4 text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Request Summary</p>
-            <div className="space-y-3 text-sm">
-              {[
-                { label: 'Type',     value: form.type },
-                ...(isEdit && canManageStatus ? [{ label: 'Status', value: form.status || 'Pending' }] : []),
-                { label: 'Allowance', value: allowance.isOverFreeLimit ? (allowance.deduction > 0 ? `Deduction: $${allowance.deduction.toFixed(2)}` : 'Allowance limit reached') : `${allowance.remaining}/${allowance.allowed} remaining this ${limitLabelOf(allowance.limitType)}` },
-                { label: singleTimeRequest ? 'Time' : dateOnlyRequest ? 'Type' : 'Duration', value: dateOnlyRequest ? 'Date only' : form.durationType === 'hours' ? (singleTimeRequest ? (form.time || '—') : `${totalHours} hour(s)`) : form.durationType === 'multiple_day' ? `${totalDays} day(s)` : `1 day (${form.dayPart})` },
-                ...(form.durationType === 'single_day' && form.dayPart === 'Half Day' ? [{ label: 'Go To Work Time', value: form.time || '—' }] : []),
-                { label: 'Date',     value: form.date ? fmtDate(form.date) : '—' },
-                ...(form.durationType === 'multiple_day' ? [{ label: 'End', value: form.dateEnd ? fmtDate(form.dateEnd) : '—' }] : []),
-                ...(form.durationType === 'multiple_day' ? [{ label: 'Return Date', value: form.returnDate ? fmtDate(form.returnDate) : '—' }] : []),
-              ].map(({ label, value }) => (
-                <div key={label} className="flex items-start justify-between gap-3">
-                  <span className="shrink-0 text-slate-400">{label}</span>
-                  <span className="text-right font-semibold text-slate-700 dark:text-slate-200">{value}</span>
-                </div>
-              ))}
+        {!dateOnlyRequest && form.durationType === 'multiple_day' && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <FormField label="Leave Start *"><input type="date" className={desktopDateCls} value={form.date} onChange={(e) => setForm((f) => { const dateEnd = f.dateEnd && f.dateEnd < e.target.value ? '' : f.dateEnd; return { ...f, date: e.target.value, dateEnd, returnDate: f.returnDate && dateEnd && f.returnDate > dateEnd ? f.returnDate : '' } })} required /></FormField>
+              <FormField label="Leave End *"><input type="date" className={desktopDateCls} value={form.dateEnd} min={form.date} onChange={(e) => setForm((f) => ({ ...f, dateEnd: e.target.value, returnDate: f.returnDate && f.returnDate > e.target.value ? f.returnDate : '' }))} required /></FormField>
+              <FormField label="Return Date *"><input type="date" className={desktopDateCls} value={form.returnDate || ''} min={nextDate(form.dateEnd)} onChange={(e) => setForm((f) => ({ ...f, returnDate: e.target.value }))} required /></FormField>
             </div>
+            <ReadOnlyTotal label="Total Days" value={totalDays} suffix="Day(s)" />
           </div>
+        )}
 
-          {/* Spacer pushes buttons to bottom on tall screens */}
-          <div className="flex-1" />
-
-          {/* Action buttons */}
-          <div className="grid grid-cols-2 gap-3">
-            <button type="button" onClick={onClose} disabled={submitting} className="inline-flex h-14 items-center justify-center gap-2 rounded-xl border border-rose-300 bg-white text-sm font-black text-rose-600 transition hover:bg-rose-50 disabled:opacity-60 dark:border-rose-900 dark:bg-slate-950 dark:hover:bg-rose-950/20">
-              <XCircle size={18} /> Cancel
-            </button>
-            <button type="submit" disabled={submitting} className="inline-flex h-14 items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-black text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-700 disabled:opacity-60">
-              <Send size={18} />
-              {submitting ? (isEdit ? 'Saving...' : 'Submitting...') : (isEdit ? 'Save Changes' : 'Submit Request')}
-            </button>
+        {!dateOnlyRequest && form.durationType === 'hours' && (
+          <div className="space-y-3">
+            {singleTimeRequest ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <FormField label="Date *"><input type="date" className={desktopDateCls} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value, dateEnd: e.target.value }))} required /></FormField>
+                <FormField label={`${form.type === 'Late Check In' ? 'Requested Check-In' : 'Requested Check-Out'} Time *`}>
+                  <input type="time" className={desktopDateCls} value={form.time || ''} onChange={(e) => setForm((f) => ({ ...f, time: e.target.value, timeTo: '' }))} required />
+                </FormField>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <FormField label="Date *"><input type="date" className={desktopDateCls} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value, dateEnd: e.target.value }))} required /></FormField>
+                  <FormField label="Start Time *"><input type="time" className={desktopDateCls} value={form.time || ''} onChange={(e) => setForm((f) => ({ ...f, time: e.target.value }))} required /></FormField>
+                  <FormField label="End Time *"><input type="time" className={desktopDateCls} value={form.timeTo || ''} onChange={(e) => setForm((f) => ({ ...f, timeTo: e.target.value }))} required /></FormField>
+                </div>
+                <ReadOnlyTotal label="Total Hours" value={totalHours} suffix="Hour(s)" invalid={form.time && form.timeTo && totalHours <= 0} />
+              </>
+            )}
           </div>
+        )}
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Reason <span className="text-rose-500">*</span></label>
+            <span className="text-[11px] tabular-nums text-slate-400">{(form.reason || '').length}/500</span>
+          </div>
+          <textarea
+            className="min-h-24 w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+            placeholder="Write a reason..."
+            value={form.reason || ''}
+            onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
+            maxLength={500}
+            required
+          />
         </div>
-      </form>
-    </div>
+
+        {isEdit && canManageStatus && (
+          <FormField label="Status *">
+            <StatusChoice value={form.status || 'Pending'} onChange={(status) => setForm((f) => ({ ...f, status }))} />
+          </FormField>
+        )}
+      </div>
+
+      {/* ── Footer ── */}
+      <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-slate-200/80 px-6 py-3.5 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={submitting}
+          className="h-9 rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+        >
+          <Send size={14} />
+          {submitting ? (isEdit ? 'Saving…' : 'Submitting…') : (isEdit ? 'Save Changes' : 'Submit Request')}
+        </button>
+      </div>
+    </form>
   )
 }
 
 // ─── Desktop: stat card ──────────────────────────────────────────────────────
 
-function DesktopStatCard({ label, count, pending, total }) {
+function DesktopStatCard({ label, count, pending }) {
   const ICONS = {
-    'Attendance Requests': { icon: FileText,     bg: 'bg-sky-50 dark:bg-sky-950/40', text: 'text-sky-600 dark:text-sky-400' },
-    'Day Off':             { icon: CalendarDays, bg: 'bg-violet-50 dark:bg-violet-950/40', text: 'text-violet-600 dark:text-violet-400' },
-    'Leave Requests':      { icon: XCircle,      bg: 'bg-orange-50 dark:bg-orange-950/40', text: 'text-orange-600 dark:text-orange-400' },
-    'Total Requests':      { icon: Check,        bg: 'bg-violet-50 dark:bg-violet-950/40', text: 'text-violet-600 dark:text-violet-400' },
+    'Attendance Requests': { icon: FileText,     bg: 'bg-sky-50 text-sky-600 ring-sky-500/15 dark:bg-sky-950/50 dark:text-sky-400', bar: 'bg-sky-500' },
+    'Day Off':             { icon: CalendarDays, bg: 'bg-violet-50 text-violet-600 ring-violet-500/15 dark:bg-violet-950/50 dark:text-violet-400', bar: 'bg-violet-500' },
+    'Leave Requests':      { icon: XCircle,      bg: 'bg-orange-50 text-orange-600 ring-orange-500/15 dark:bg-orange-950/50 dark:text-orange-400', bar: 'bg-orange-500' },
+    'Total Requests':      { icon: Check,        bg: 'bg-emerald-50 text-emerald-600 ring-emerald-500/15 dark:bg-emerald-950/50 dark:text-emerald-400', bar: 'bg-emerald-500' },
   }
   const cfg = ICONS[label] || ICONS['Total Requests']
   const Icon = cfg.icon
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex items-center gap-3">
-        <div className={clsx('grid h-12 w-12 shrink-0 place-items-center rounded-xl', cfg.bg, cfg.text)}>
-          <Icon size={22} />
-        </div>
-        <div>
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</p>
-          <p className="text-3xl font-bold text-slate-950 dark:text-white">{count}</p>
+    <div className="group relative flex items-center gap-3 overflow-hidden rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs transition-all hover:border-slate-300 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700">
+      <span className={clsx('absolute inset-y-2.5 left-0 w-1 rounded-r-full opacity-75 transition-opacity group-hover:opacity-100', cfg.bar)} />
+      <div className={clsx('grid h-10 w-10 shrink-0 place-items-center rounded-xl ring-1', cfg.bg)}>
+        <Icon size={18} strokeWidth={2.1} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">{label}</p>
+        <div className="mt-0.5 flex items-baseline justify-between gap-2">
+          <p className="text-2xl font-extrabold leading-tight tabular-nums text-slate-950 dark:text-white">{count}</p>
+          {pending > 0 ? (
+            <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+              {pending} pending
+            </span>
+          ) : (
+            <span className="shrink-0 text-[11px] font-medium text-slate-400">0 pending</span>
+          )}
         </div>
       </div>
-      {pending > 0 && (
-        <p className="mt-2 text-xs font-semibold text-amber-600 dark:text-amber-400">Pending {pending}</p>
-      )}
     </div>
   )
 }
@@ -2069,75 +2193,43 @@ function PermissionAllowanceNotice({ type, allowance }) {
   if (!type) return null
   const period = limitLabelOf(allowance.limitType)
 
-  if (allowance.isOverFreeLimit && allowance.deduction > 0) {
+  if (allowance.isOverFreeLimit && allowance.overLimitAction === 'deduct' && allowance.deduction > 0) {
     return (
-      <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
-        The free allowance for this {period} has been used. This request can still be submitted, but a deduction of ${allowance.deduction.toFixed(2)} will apply.
-      </div>
+      <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
+        Free allowance used for this {period}. Submitting will apply a ${allowance.deduction.toFixed(2)} deduction.
+      </p>
+    )
+  }
+
+  if (allowance.isOverFreeLimit && allowance.overLimitAction === 'allow') {
+    return (
+      <p className="text-xs font-medium text-sky-700 dark:text-sky-300">
+        Free allowance used for this {period}. Additional requests are allowed without deduction.
+      </p>
     )
   }
 
   if (allowance.isBlocked) {
     return (
-      <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
-        The request limit for this {period} has been reached. HR must configure a deduction amount before additional requests can be submitted.
-      </div>
+      <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+        Request limit reached for this {period}.
+      </p>
     )
   }
 
   return (
-    <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
-      {allowance.remaining} of {allowance.allowed} allowance request(s) remaining for this {period}.
-    </div>
+    <p className="text-xs text-slate-500 dark:text-slate-400">
+      <span className="font-semibold text-emerald-600 dark:text-emerald-400">{allowance.remaining} of {allowance.allowed}</span> allowance request(s) remaining for this {period}.
+    </p>
   )
 }
 
 function PermissionTypePicker({ permissionTypes, value, onChange, requests = [], employeeId, requestDate, editingId }) {
   const selected = permissionTypes.find((pt) => pt.name === value)
   const color = selected?.color || '#9ca3af'
-  const control = durationControlOf(selected)
-  const maxHours = maxHoursOf(selected)
 
   return (
     <div>
-      <FieldLabel text="Request Type" required />
-      <div className="hidden">
-        {permissionTypes.map((pt) => {
-          const meta = requestTypeMeta(pt.name)
-          const Icon = meta.icon || FileText
-          const checked = pt.name === value
-          const ptControl = durationControlOf(pt)
-          const ptMaxHours = maxHoursOf(pt)
-
-          return (
-            <button
-              key={pt.id ?? pt.name}
-              type="button"
-              onClick={() => onChange(pt.name)}
-              className={clsx(
-                'flex min-h-[112px] w-full items-start gap-3 rounded-xl border p-4 text-left transition focus:outline-none focus:ring-4 focus:ring-emerald-500/15',
-                checked
-                  ? 'border-emerald-500 bg-emerald-50 shadow-sm dark:border-emerald-500 dark:bg-emerald-950/30'
-                  : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:hover:border-slate-600 dark:hover:bg-slate-900',
-              )}
-            >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-white shadow-sm" style={{ backgroundColor: pt.color || color }}>
-                <Icon size={18} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-black text-slate-900 dark:text-white">{pt.name}</span>
-                <span className="mt-1 block text-xs font-medium leading-5 text-slate-500 dark:text-slate-400">{pt.description || meta.desc}</span>
-                <span className="mt-2 block text-[11px] font-bold uppercase text-slate-400 dark:text-slate-500">
-                  {durationControlLabel(ptControl)}{ptControl === 'hours' && ptMaxHours ? `, max ${ptMaxHours}h` : ''}
-                </span>
-              </span>
-              <span className={clsx('grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 transition', checked ? 'border-emerald-600 bg-emerald-600' : 'border-slate-300 dark:border-slate-600')}>
-                {checked && <Check size={13} className="text-white" />}
-              </span>
-            </button>
-          )
-        })}
-      </div>
       {permissionTypes.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-200 py-4 text-center text-sm text-slate-400 dark:border-slate-700">
           No request types set up yet. Go to{' '}
@@ -2146,16 +2238,12 @@ function PermissionTypePicker({ permissionTypes, value, onChange, requests = [],
         </div>
       ) : (
         <div className="relative">
-          {/* colored circle on the left */}
-          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2">
-            <span
-              className="block h-5 w-5 rounded-full shadow-sm"
-              style={{ backgroundColor: color }}
-            />
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2">
+            <span className="block h-3.5 w-3.5 rounded-full shadow-2xs" style={{ backgroundColor: color }} />
           </span>
 
           <select
-            className="h-14 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-12 pr-10 text-sm font-semibold text-slate-700 shadow-sm transition focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:focus:border-emerald-600 dark:focus:ring-emerald-900/40"
+            className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-10 text-sm font-semibold text-slate-800 transition focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
             value={value}
             onChange={(e) => onChange(e.target.value)}
             required
@@ -2164,7 +2252,11 @@ function PermissionTypePicker({ permissionTypes, value, onChange, requests = [],
             {permissionTypes.map((pt) => {
               const usage = permissionUsageMeta(pt, requests, employeeId, requestDate, editingId)
               const suffix = usage.isOverFreeLimit
-                ? (usage.deduction > 0 ? ` - deduction $${usage.deduction.toFixed(2)}` : ' - limit reached')
+                ? (usage.overLimitAction === 'deduct' && usage.deduction > 0
+                    ? ` - deduction $${usage.deduction.toFixed(2)}`
+                    : usage.overLimitAction === 'allow'
+                      ? ' - allowed (no deduction)'
+                      : ' - limit reached')
                 : ` - ${usage.remaining}/${usage.allowed} left`
               return (
                 <option key={pt.id} value={pt.name} disabled={usage.isBlocked}>
@@ -2175,8 +2267,8 @@ function PermissionTypePicker({ permissionTypes, value, onChange, requests = [],
           </select>
 
           <ChevronDown
-            size={18}
-            className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500"
+            size={17}
+            className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500"
           />
         </div>
       )}
@@ -2216,10 +2308,14 @@ function IconInput({ icon: Icon, children }) {
 function ReadOnlyTotal({ label, value, suffix, invalid }) {
   return (
     <div>
-      <FieldLabel text={label} required />
-      <div className={clsx('flex h-14 overflow-hidden rounded-xl border bg-white dark:bg-slate-950', invalid ? 'border-rose-300' : 'border-slate-200 dark:border-slate-700')}>
-        <div className="flex flex-1 items-center px-4 text-lg font-black text-slate-900 dark:text-white">{value || 0}</div>
-        <div className="flex min-w-28 items-center justify-center border-l border-emerald-200 bg-emerald-50 px-4 text-base font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">{suffix}</div>
+      <div className={clsx(
+        'inline-flex h-9 items-center gap-2.5 rounded-xl border bg-slate-50/80 pl-3 pr-1 dark:bg-slate-950',
+        invalid ? 'border-rose-300' : 'border-slate-200 dark:border-slate-700',
+      )}>
+        <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{label}</span>
+        <span className="inline-flex h-7 items-center rounded-lg bg-emerald-50 px-2.5 text-xs font-extrabold tabular-nums text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900">
+          {value || 0} {suffix}
+        </span>
       </div>
       {invalid && <p className="mt-1 text-xs font-semibold text-rose-600">End time must be after start time.</p>}
     </div>
@@ -2391,7 +2487,7 @@ function FilterSelect({ label, value, onChange, children }) {
 function FormField({ label, children }) {
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">{label}</label>
+      <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">{label}</label>
       {children}
     </div>
   )
@@ -2400,4 +2496,5 @@ function FormField({ label, children }) {
 const filterInputCls = 'h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white'
 const fieldCls = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white'
 const mobileInputCls = 'h-14 w-full rounded-xl border border-slate-200 bg-white pl-12 pr-4 text-base font-semibold text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white'
+const desktopDateCls = 'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white'
 const mobileDateCls = 'h-14 w-full rounded-xl border border-slate-200 bg-white px-4 text-base font-semibold text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white'

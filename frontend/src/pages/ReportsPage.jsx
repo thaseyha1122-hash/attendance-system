@@ -190,6 +190,14 @@ export default function ReportsPage({ appData, setModal, user }) {
           onRowClick={(report) => setDetailReport(report)}
           columns={[
             {
+              key: 'no',
+              label: 'No.',
+              align: 'center',
+              nowrap: true,
+              headerClass: 'w-12',
+              render: (_report, idx) => <span className="font-mono text-xs text-slate-400">{idx + 1}</span>,
+            },
+            {
               key: 'date',
               label: 'Date',
               nowrap: true,
