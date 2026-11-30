@@ -3,22 +3,22 @@ import clsx from 'clsx'
 import { CalendarCheck, CheckCircle2, FileCheck2, Hand, Home, UserRound } from 'lucide-react'
 import { canAccess } from '../../utils/format'
 
-export default function MobileNav({ active, setActive, user, onAttendanceAction, todayAttendance, refreshTodayAttendance }) {
+export default function MobileNav({ active, setActive, user, onAttendanceAction, todayAttendance, refreshTodayAttendance, hidden = false }) {
   const checkedIn = Boolean(todayAttendance?.check_in_at)
   const completed = Boolean(todayAttendance?.check_out_at)
   const centerLabel = completed ? 'Done' : checkedIn ? 'Check Out' : 'Check In'
 
   const fabClass = completed
-    ? 'from-slate-400 to-slate-500 shadow-slate-500/35'
+    ? 'bg-slate-600'
     : checkedIn
-      ? 'from-amber-400 to-amber-600 shadow-amber-500/45'
-      : 'from-emerald-400 to-emerald-600 shadow-emerald-500/45'
+      ? 'bg-amber-500'
+      : 'bg-emerald-600'
 
   const fabLabelColor = completed
     ? 'text-slate-400'
     : checkedIn
-      ? 'text-amber-600 dark:text-amber-400'
-      : 'text-emerald-600 dark:text-emerald-400'
+      ? 'text-amber-400'
+      : 'text-emerald-400'
 
   const isAttendanceActive = active === 'My Attendance Reports'
 
@@ -90,12 +90,19 @@ export default function MobileNav({ active, setActive, user, onAttendanceAction,
   ]
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 lg:hidden" aria-label="Mobile navigation">
-      <div className="rounded-t-3xl border-t border-slate-200/80 bg-white/95 shadow-[0_-10px_40px_rgba(15,23,42,0.1)] backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-900/95">
-        <div
-          className="grid grid-cols-5 items-end gap-0 px-1.5 pt-1.5"
-          style={{ paddingBottom: 'max(0.9rem, env(safe-area-inset-bottom))' }}
-        >
+    <nav
+      className={clsx(
+        'pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 transition-all duration-300 ease-out lg:hidden',
+        hidden && 'translate-y-[120%] opacity-0',
+      )}
+      style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+      aria-label="Mobile navigation"
+    >
+      <div className={clsx(
+        'mx-auto max-w-md rounded-3xl border border-slate-800/90 bg-[#0b1521]/95 shadow-xl shadow-slate-950/25 backdrop-blur-xl',
+        hidden ? 'pointer-events-none' : 'pointer-events-auto',
+      )}>
+        <div className="grid grid-cols-5 items-end gap-0 px-2 py-1.5">
           <div className="col-span-2 grid grid-cols-2">
             {leftItems.map((item) => (
               <NavSlot key={item.key} item={item} />
@@ -112,8 +119,7 @@ export default function MobileNav({ active, setActive, user, onAttendanceAction,
             >
               <span
                 className={clsx(
-                  'grid h-14 w-14 -translate-y-4 place-items-center rounded-full bg-gradient-to-br text-white ring-4 ring-white transition-all duration-200 active:scale-95 dark:ring-slate-900 sm:h-15 sm:w-15',
-                  'shadow-[0_10px_28px_-4px]',
+                  'grid h-13 w-13 -translate-y-3.5 place-items-center rounded-full text-white shadow-md ring-4 ring-[#0b1521] transition-transform duration-200 active:scale-95',
                   fabClass,
                 )}
               >
@@ -149,30 +155,23 @@ function NavItem({ item, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="relative flex w-full flex-col items-center gap-1 px-1 pb-1 pt-2.5 transition-all duration-150 active:scale-95"
+      className="relative flex w-full flex-col items-center gap-1 rounded-2xl px-1 py-1.5 transition-all duration-150 active:scale-95"
     >
       <span
         className={clsx(
-          'absolute top-0 left-1/2 h-0.5 w-6 -translate-x-1/2 rounded-full transition-all duration-200',
-          item.isActive ? 'bg-emerald-500 opacity-100' : 'opacity-0',
-        )}
-      />
-
-      <span
-        className={clsx(
-          'grid h-8 w-10 place-items-center rounded-xl transition-colors duration-150',
+          'grid h-7 w-10 place-items-center rounded-xl transition-colors duration-150',
           item.isActive
-            ? 'bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400'
-            : 'text-slate-400 dark:text-slate-500',
+            ? 'bg-white/10 text-emerald-400'
+            : 'text-slate-400',
         )}
       >
-        <item.icon size={20} strokeWidth={item.isActive ? 2.3 : 1.9} />
+        <item.icon size={19} strokeWidth={item.isActive ? 2.2 : 1.8} />
       </span>
 
       <span
         className={clsx(
-          'text-[10px] font-bold tracking-tight transition-colors duration-150',
-          item.isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400',
+          'text-[10px] font-semibold tracking-tight transition-colors duration-150',
+          item.isActive ? 'text-white' : 'text-slate-400',
         )}
       >
         {item.label}

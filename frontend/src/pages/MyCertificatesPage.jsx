@@ -25,20 +25,14 @@ export default function MyCertificatesPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center gap-2.5">
-          <div className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
-            <Award size={18} />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-slate-950 dark:text-white">My Certificates</h3>
-            <p className="text-xs text-slate-500">View and download your official recognition certificates</p>
-          </div>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          {loading ? 'Loading…' : `${certificates.length} ${certificates.length === 1 ? 'certificate' : 'certificates'}`}
+        </span>
         <button
           type="button"
           onClick={load}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
         >
           <RefreshCcw size={13} className={loading ? 'animate-spin' : ''} />
           Refresh

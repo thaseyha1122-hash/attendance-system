@@ -4,7 +4,6 @@ import {
   Activity,
   AlertCircle,
   ArrowLeft,
-  BarChart2,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -44,11 +43,6 @@ const COPY = {
     checkInLabel: 'Check In Verified',
     locationVerified: 'Office Radius • 18m',
     fieldVisitLabel: 'Outdoor Visit Active',
-    features: [
-      [ShieldCheck, 'Secure & Safe', 'Role-based & IP protected'],
-      [Lock, 'Private & Audited', 'Encrypted activity trail'],
-      [BarChart2, 'Smart Reports', 'Monthly & payroll analytics'],
-    ],
     welcomeBack: 'Welcome back',
     signInPrompt: 'Sign in with your username or work email to continue',
     usernameLabel: 'Username or Email',
@@ -86,11 +80,6 @@ const COPY = {
     checkInLabel: 'បានផ្ទៀងផ្ទាត់ការចូលធ្វើការ',
     locationVerified: 'ក្នុងរង្វង់ការិយាល័យ • 18m',
     fieldVisitLabel: 'កំពុងចុះជួបអតិថិជន',
-    features: [
-      [ShieldCheck, 'សុវត្ថិភាពខ្ពស់', 'ការពារដោយសិទ្ធិ និង IP'],
-      [Lock, 'ឯកជនភាព & កំណត់ត្រា', 'រក្សាទុកប្រវត្តិសកម្មភាព'],
-      [BarChart2, 'របាយការណ៍ឆ្លាតវៃ', 'វិភាគប្រចាំខែ និងប្រាក់ខែ'],
-    ],
     welcomeBack: 'សូមស្វាគមន៍មកវិញ',
     signInPrompt: 'សូមបញ្ចូលឈ្មោះគណនី ឬអ៊ីមែលរបស់អ្នកដើម្បីបន្ត',
     usernameLabel: 'ឈ្មោះគណនី ឬ អ៊ីមែល',
@@ -354,27 +343,13 @@ export default function LoginPage({
             </div>
           </div>
 
-          {/* Bottom Features Footer */}
-          <div className="relative z-10 grid grid-cols-3 gap-4 border-t border-white/10 pt-6">
-            {copy.features.map(([Icon, title, text]) => (
-              <div key={title} className="flex items-start gap-2.5">
-                <div className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-emerald-500/10 text-emerald-400">
-                  <Icon size={14} />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-white">{title}</p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-slate-400">{text}</p>
-                </div>
-              </div>
-            ))}
-          </div>
         </section>
 
         {/* ── Right Form Panel ── */}
-        <section className="relative flex min-h-screen flex-col items-center justify-center px-4 py-8 sm:px-8">
+        <section className="relative flex min-h-screen flex-col items-center justify-start px-4 pb-8 pt-4 sm:px-8 lg:justify-center lg:py-8">
 
           {/* Top Bar Controls (Language Switcher + Theme Toggle) */}
-          <div className="absolute right-4 top-4 z-20 flex items-center gap-2 sm:right-6 sm:top-6">
+          <div className="z-20 mb-4 flex w-full max-w-[430px] items-center justify-end gap-2 lg:absolute lg:right-6 lg:top-6 lg:mb-0 lg:w-auto">
             {onChangeLanguage && (
               <div className="inline-flex h-10 items-center rounded-xl border border-slate-200/90 bg-white p-1 shadow-sm dark:border-white/10 dark:bg-[#0d2235]">
                 <button
@@ -728,21 +703,10 @@ export default function LoginPage({
                 </motion.div>
               )}
             </AnimatePresence>
+            <p className="mt-8 text-center text-xs text-slate-400 dark:text-slate-500">
+              © {new Date().getFullYear()} NEXORA Digital Technology. {lang === 'km' ? 'រក្សាសិទ្ធិគ្រប់យ៉ាង។ · កំណែ 1.0.0' : 'All rights reserved. · Version 1.0.0'}
+            </p>
           </motion.div>
-
-          {/* Mobile Features Row (shown below card on phones/tablets) */}
-          <div className="mt-7 grid w-full max-w-[430px] grid-cols-3 gap-2.5 lg:hidden">
-            {copy.features.map(([Icon, title, text]) => (
-              <div
-                key={title}
-                className="flex flex-col items-center rounded-2xl border border-slate-200/70 bg-white/70 p-3 text-center backdrop-blur-sm dark:border-white/10 dark:bg-white/[0.03]"
-              >
-                <Icon className="mb-1.5 text-emerald-500" size={18} />
-                <p className="text-xs font-bold text-slate-800 dark:text-emerald-400">{title}</p>
-                <p className="mt-0.5 text-[10px] leading-tight text-slate-500 dark:text-slate-400">{text}</p>
-              </div>
-            ))}
-          </div>
         </section>
 
       </div>

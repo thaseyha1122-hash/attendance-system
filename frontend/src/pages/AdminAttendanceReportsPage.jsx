@@ -245,7 +245,7 @@ const AdminAttendanceReportsPage = forwardRef(function AdminAttendanceReportsPag
           ) : (
             <>
               <ResponsiveReportTable
-                rows={paged}
+                rows={records}
                 minWidthClass="min-w-[740px] lg:min-w-[1040px]"
                 selectedRowKey={detail?.id}
                 onRowClick={(row) => setDetail(row)}
@@ -256,7 +256,7 @@ const AdminAttendanceReportsPage = forwardRef(function AdminAttendanceReportsPag
                     align: 'center',
                     nowrap: true,
                     headerClass: 'w-12',
-                    render: (_row, idx) => <span className="font-mono text-xs text-slate-400">{(page - 1) * PAGE_SIZE + idx + 1}</span>,
+                    render: (_row, idx) => <span className="font-mono text-xs text-slate-400">{idx + 1}</span>,
                   },
                   {
                     key: 'employee',
@@ -399,7 +399,9 @@ const AdminAttendanceReportsPage = forwardRef(function AdminAttendanceReportsPag
                 )}
               />
 
-              <Pagination page={page} totalPages={totalPages} total={records.length} onPage={setPage} />
+              <div className="border-t border-slate-100 px-5 py-3 text-xs font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                Showing all {records.length} {records.length === 1 ? 'entry' : 'entries'}
+              </div>
             </>
           )}
         </div>

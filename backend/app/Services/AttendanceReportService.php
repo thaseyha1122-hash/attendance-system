@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Attendance;
+use App\Models\Employee;
 use App\Models\PermissionRequest;
 use App\Services\ImageUploadService;
 use Carbon\Carbon;
@@ -10,6 +11,9 @@ use Illuminate\Support\Collection;
 
 class AttendanceReportService
 {
+    /** @var array<int, Collection<int, PermissionRequest>> */
+    private array $approvedRequestsByEmployee = [];
+
     public function gpsStatus(Attendance $row): string
     {
         $in = $row->check_in_latitude !== null && $row->check_in_longitude !== null;
@@ -49,19 +53,23 @@ class AttendanceReportService
             return null;
         }
 
+        $employeeId = (int) $row->employee_id;
+        if (! array_key_exists($employeeId, $this->approvedRequestsByEmployee)) {
+            $this->approvedRequestsByEmployee[$employeeId] = PermissionRequest::query()
+                ->where('employee_id', $employeeId)
+                ->where('status', 'approved')
+                ->whereIn('type', ['Early Check Out', 'Day Off', 'Missing Check In', 'Missing Check Out', 'Missing Attendance', 'Personal Leave'])
+                ->orderByRaw("FIELD(type, 'Early Check Out', 'Day Off', 'Missing Check In', 'Missing Check Out', 'Missing Attendance', 'Personal Leave')")
+                ->get();
+        }
+
         $date = $row->attendance_date->toDateString();
-        $request = PermissionRequest::query()
-            ->where('employee_id', $row->employee_id)
-            ->where('status', 'approved')
-            ->whereIn('type', ['Early Check Out', 'Day Off', 'Missing Check In', 'Missing Check Out', 'Missing Attendance', 'Personal Leave'])
-            ->whereDate('request_date', '<=', $date)
-            ->where(function ($dateQuery) use ($date) {
-                $dateQuery
-                    ->whereDate('request_date_end', '>=', $date)
-                    ->orWhereNull('request_date_end');
-            })
-            ->orderByRaw("FIELD(type, 'Early Check Out', 'Day Off', 'Missing Check In', 'Missing Check Out', 'Missing Attendance', 'Personal Leave')")
-            ->first();
+        $request = $this->approvedRequestsByEmployee[$employeeId]->first(function (PermissionRequest $req) use ($date) {
+            $start = $req->request_date?->toDateString();
+            $end = $req->request_date_end?->toDateString() ?: $start;
+
+            return $start && $date >= $start && $date <= $end;
+        });
 
         if ($request && in_array($request->type, ['Day Off', 'Personal Leave'], true) && $request->day_part === 'Half Day') {
             return 'half_day';
@@ -217,6 +225,164 @@ class AttendanceReportService
             'total_deduction' => round((float) $records->sum('deduction_amount'), 2),
             'overtime_minutes' => $overtimeMinutes,
             'bonus_eligible' => $absent === 0 && $late === 0 && $present > 0,
+        ];
+    }
+
+    /**
+     * Build employee report records and summary including scheduled/approved day-off and absent days.
+     */
+    public function employeeReportWithDayOffAndAbsent(
+        Collection $records,
+        ?Employee $employee,
+        array $filters,
+        WorkScheduleService $workSchedules,
+    ): array {
+        $summary = $this->summaryForCollection($records);
+        $formattedByDate = [];
+        foreach ($records as $row) {
+            $dateKey = $row->attendance_date?->toDateString();
+            if ($dateKey) {
+                $formattedByDate[$dateKey] = $this->formatRecord($row);
+            }
+        }
+
+        $statusFilter = $filters['status'] ?? null;
+        $canSynthesize = $employee
+            && empty($filters['type'])
+            && empty($filters['gps_status'])
+            && (empty($statusFilter) || in_array($statusFilter, ['day_off', 'absent', 'personal_request'], true));
+
+        if (! $canSynthesize) {
+            return [
+                'summary' => $summary,
+                'records' => array_values($formattedByDate),
+            ];
+        }
+
+        $fromRaw = $filters['from'] ?? $filters['date'] ?? now()->startOfMonth()->toDateString();
+        $toRaw = $filters['to'] ?? $filters['date'] ?? now()->toDateString();
+
+        $from = Carbon::parse($fromRaw)->startOfDay();
+        $to = Carbon::parse($toRaw)->startOfDay();
+        $today = Carbon::today();
+        if ($to->gt($today)) {
+            $to = $today;
+        }
+        if ($employee->hire_date && Carbon::parse($employee->hire_date)->startOfDay()->gt($from)) {
+            $from = Carbon::parse($employee->hire_date)->startOfDay();
+        }
+        if ($from->diffInDays($to) > 366) {
+            $from = $to->copy()->subDays(365);
+        }
+
+        if ($from->gt($to)) {
+            return [
+                'summary' => $summary,
+                'records' => array_values($formattedByDate),
+            ];
+        }
+
+        $approvedRequests = PermissionRequest::query()
+            ->where('employee_id', $employee->id)
+            ->where('status', 'approved')
+            ->whereIn('type', ['Day Off', 'Personal Leave'])
+            ->whereDate('request_date', '<=', $to->toDateString())
+            ->where(function ($q) use ($from) {
+                $q->whereDate('request_date_end', '>=', $from->toDateString())
+                    ->orWhereNull('request_date_end');
+            })
+            ->get();
+
+        $schedule = $workSchedules->scheduleForEmployee($employee->id);
+        $allDates = [];
+        $extraDayOff = 0;
+        $extraAbsent = 0;
+        $extraLeave = 0;
+
+        for ($cursor = $to->copy(); $cursor->gte($from); $cursor->subDay()) {
+            $dateStr = $cursor->toDateString();
+            if (isset($formattedByDate[$dateStr])) {
+                $allDates[] = $formattedByDate[$dateStr];
+                continue;
+            }
+
+            $matchedRequest = $approvedRequests->first(function (PermissionRequest $req) use ($dateStr) {
+                $start = $req->request_date?->toDateString();
+                $end = $req->request_date_end?->toDateString() ?: $start;
+
+                return $start && $dateStr >= $start && $dateStr <= $end;
+            });
+
+            if ($matchedRequest?->type === 'Day Off') {
+                $dayStatus = 'day_off';
+                $extraDayOff++;
+            } elseif ($matchedRequest?->type === 'Personal Leave') {
+                $dayStatus = 'personal_request';
+                $extraLeave++;
+            } else {
+                $dayInfo = $workSchedules->dayInfoForDate($schedule, $cursor);
+                if (! ($dayInfo['is_working_day'] ?? true)) {
+                    $dayStatus = 'day_off';
+                    $extraDayOff++;
+                } else {
+                    $dayStatus = 'absent';
+                    $extraAbsent++;
+                }
+            }
+
+            if ($statusFilter && $statusFilter !== $dayStatus) {
+                continue;
+            }
+
+            $allDates[] = [
+                'id' => "virtual-{$dayStatus}-{$dateStr}",
+                'employee_id' => $employee->id,
+                'employee_code' => $employee->employee_code,
+                'employee_name' => trim("{$employee->first_name} {$employee->last_name}"),
+                'department' => $employee->department?->name,
+                'department_id' => $employee->department_id,
+                'branch' => $employee->branch?->name,
+                'branch_id' => $employee->branch_id,
+                'position' => $employee->position?->name,
+                'attendance_date' => $dateStr,
+                'check_in' => null,
+                'check_out' => null,
+                'check_in_at' => null,
+                'check_out_at' => null,
+                'work_minutes' => 0,
+                'late_minutes' => 0,
+                'deduction_amount' => 0,
+                'deduction_reason' => null,
+                'status' => $dayStatus,
+                'display_status' => $dayStatus,
+                'type' => null,
+                'gps_status' => 'unverified',
+                'location' => null,
+                'check_in_address' => null,
+                'check_out_address' => null,
+                'photo_url' => null,
+                'check_in_photo_url' => null,
+                'check_out_photo_url' => null,
+                'check_in_latitude' => null,
+                'check_in_longitude' => null,
+                'check_out_latitude' => null,
+                'check_out_longitude' => null,
+                'notes' => $dayStatus === 'day_off' ? 'Scheduled day off' : ($dayStatus === 'personal_request' ? 'Approved leave' : 'No attendance recorded'),
+                'timeline' => [],
+                'employee' => $employee,
+            ];
+        }
+
+        $summary['day_off'] = ($summary['day_off'] ?? 0) + $extraDayOff;
+        $summary['absent'] = ($summary['absent'] ?? 0) + $extraAbsent;
+        $summary['personal_request'] = ($summary['personal_request'] ?? 0) + $extraLeave;
+        $summary['on_leave'] = $summary['personal_request'];
+        $summary['total_records'] = count($allDates);
+        $summary['bonus_eligible'] = $summary['absent'] === 0 && ($summary['late'] ?? 0) === 0 && ($summary['present'] ?? 0) > 0;
+
+        return [
+            'summary' => $summary,
+            'records' => $allDates,
         ];
     }
 

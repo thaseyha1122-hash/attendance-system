@@ -17,9 +17,15 @@ class AttendanceRepository
 
     public function filtered(array $filters = [])
     {
-        return $this->baseQuery($filters)
-            ->latest('attendance_date')
-            ->paginate($filters['per_page'] ?? 20);
+        $query = $this->baseQuery($filters)
+            ->latest('attendance_date');
+
+        $perPage = $filters['per_page'] ?? 20;
+        if ($perPage === 'all') {
+            $perPage = max(1, (clone $query)->count());
+        }
+
+        return $query->paginate((int) $perPage);
     }
 
     public function listForReport(array $filters = [])

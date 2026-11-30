@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft, Calendar, Check, ChevronDown, ChevronRight, Clock,
-  ClipboardList, Download, FileSpreadsheet, Filter, Printer, MapPin, RotateCcw, Timer, UserMinus, Users,
+  ClipboardList, Download, FileSpreadsheet, Filter, Printer, MapPin, RotateCcw, Timer, UserMinus, Users, X,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { api } from '../services/api'
@@ -30,6 +30,9 @@ export default function MyAttendanceReportsPage({ user, openPermissionRequest })
   const [detail, setDetail] = useState(null)
   const [mobileFullOpen, setMobileFullOpen] = useState(false)
   const [mobileFullTab, setMobileFullTab] = useState('history')
+  const [reportModal, setReportModal] = useState(null)
+  const [reportLang, setReportLang] = useState('en')
+  const [includeSignature, setIncludeSignature] = useState(true)
 
   const canExport = canAccess(user, ['reports.attendance.export', 'reports.attendance.view_own', 'attendance.view_own'])
 
@@ -84,15 +87,294 @@ export default function MyAttendanceReportsPage({ user, openPermissionRequest })
     else setCustomOpen(true)
   }
 
-  const printReport = () => {
+  const REPORT_COPY = {
+    en: {
+      title: 'EMPLOYEE ATTENDANCE REPORT',
+      employeeInfo: 'Employee Information',
+      employeeName: 'Employee',
+      employeeId: 'Employee ID',
+      department: 'Department',
+      position: 'Position',
+      branch: 'Branch',
+      period: 'Report Period',
+      workingHours: 'Working Hours',
+      attendanceSummary: 'Attendance Summary',
+      work: 'Work',
+      absence: 'Absent',
+      qty: 'Qty',
+      total: 'Total',
+      present: 'Present',
+      late: 'Late',
+      earlyCheckout: 'Early Check Out',
+      missingOut: 'Missing Check Out',
+      absent: 'Absent',
+      missingCheckin: 'Missing Check In',
+      dayOff: 'Day Off',
+      leave: 'Personal Leave',
+      halfDay: 'Half Day',
+      no: 'No.',
+      date: 'Date',
+      day: 'Day',
+      checkIn: 'Check In',
+      checkOut: 'Check Out',
+      lateCol: 'Late',
+      status: 'Status',
+      empty: 'No attendance records for this period.',
+      preparedBy: 'Prepared By',
+      hrDepartment: 'HR Department',
+      reviewedBy: 'Reviewed By',
+      departmentManager: 'Department Manager',
+      approvedBy: 'Approved By',
+      authorizedSignature: 'Authorized Signature',
+      company: 'NEXORA Digital Technology',
+      statuses: {
+        present: 'Present',
+        late: 'Late',
+        absent: 'Absent',
+        day_off: 'Day Off',
+        missing_checkout: 'Missing Check Out',
+        missing_checkin: 'Missing Check In',
+        early_checkout: 'Early Check Out',
+        personal_request: 'Personal Leave',
+        on_leave: 'On Leave',
+        half_day: 'Half Day',
+      },
+    },
+    km: {
+      title: 'របាយការណ៍វត្តមានបុគ្គលិក',
+      employeeInfo: 'ព័ត៌មានបុគ្គលិក',
+      employeeName: 'ឈ្មោះបុគ្គលិក',
+      employeeId: 'អត្តលេខបុគ្គលិក',
+      department: 'ផ្នែក',
+      position: 'តួនាទី',
+      branch: 'សាខា',
+      period: 'រយៈពេលរបាយការណ៍',
+      workingHours: 'ម៉ោងធ្វើការ',
+      attendanceSummary: 'សង្ខេបវត្តមាន',
+      work: 'ការងារ',
+      absence: 'អវត្តមាន',
+      qty: 'ចំនួន',
+      total: 'សរុប',
+      present: 'វត្តមាន',
+      late: 'មកយឺត',
+      earlyCheckout: 'ចេញមុនម៉ោង',
+      missingOut: 'ភ្លេចស្កេនចេញ',
+      absent: 'អវត្តមាន',
+      missingCheckin: 'ភ្លេចស្កេនចូល',
+      dayOff: 'ថ្ងៃឈប់សម្រាក',
+      leave: 'ច្បាប់ឈប់ផ្ទាល់ខ្លួន',
+      halfDay: 'កន្លះថ្ងៃ',
+      no: 'ល.រ',
+      date: 'កាលបរិច្ឆេទ',
+      day: 'ថ្ងៃ',
+      checkIn: 'ស្កេនចូល',
+      checkOut: 'ស្កេនចេញ',
+      lateCol: 'យឺត',
+      status: 'ស្ថានភាព',
+      empty: 'មិនមានទិន្នន័យវត្តមានសម្រាប់រយៈពេលនេះទេ។',
+      preparedBy: 'រៀបចំដោយ',
+      hrDepartment: 'ផ្នែកធនធានមនុស្ស',
+      reviewedBy: 'ត្រួតពិនិត្យដោយ',
+      departmentManager: 'ប្រធានផ្នែក',
+      approvedBy: 'អនុម័តដោយ',
+      authorizedSignature: 'ហត្ថលេខាអនុញ្ញាត',
+      company: 'NEXORA Digital Technology',
+      statuses: {
+        present: 'វត្តមាន',
+        late: 'មកយឺត',
+        absent: 'អវត្តមាន',
+        day_off: 'ថ្ងៃឈប់សម្រាក',
+        missing_checkout: 'ភ្លេចស្កេនចេញ',
+        missing_checkin: 'ភ្លេចស្កេនចូល',
+        early_checkout: 'ចេញមុនម៉ោង',
+        personal_request: 'ច្បាប់ឈប់ផ្ទាល់ខ្លួន',
+        on_leave: 'ច្បាប់ឈប់',
+        half_day: 'កន្លះថ្ងៃ',
+      },
+    },
+  }
+
+  const printReport = ({ lang = reportLang, withSignature = includeSignature } = {}) => {
+    const t = REPORT_COPY[lang] || REPORT_COPY.en
     const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]))
-    const rows = records.map((r) => `<tr><td>${esc(r.attendance_date)}</td><td>${esc(shortTime(r.check_in_at) || '-')}</td><td>${esc(shortTime(r.check_out_at) || '-')}</td><td>${esc(formatWorkHours(r.work_minutes))}</td><td>${esc(r.late_minutes > 0 ? `${r.late_minutes}m` : '0m')}</td><td>${esc(String(r.display_status || r.status || '').replace(/_/g, ' '))}</td></tr>`).join('')
+    const emp = data.employee || user?.employee || {}
+    const empName = emp.full_name || [emp.first_name, emp.last_name].filter(Boolean).join(' ') || user?.name || '-'
+    const empCode = emp.employee_code || '-'
+    const empDept = emp.department?.name || emp.department || '-'
+    const empPos = emp.position?.name || emp.position || '-'
+    const periodText = formatPeriodLabel(monthRange.from, monthRange.to)
+
+    const workRows = [
+      [t.present, summary.present ?? 0, '#047857'],
+      [t.late, summary.late ?? 0, '#b45309'],
+      [t.earlyCheckout, summary.early_checkout ?? 0, '#b45309'],
+      [t.missingOut, summary.missing_checkout ?? 0, '#7c3aed'],
+    ]
+    const absenceRows = [
+      [t.absent, summary.absent ?? 0, '#be123c'],
+      [t.missingCheckin, summary.missing_checkin ?? summary.missing_attendance ?? 0, '#7c3aed'],
+      [t.dayOff, summary.day_off ?? 0, '#0369a1'],
+      [t.leave, summary.personal_request ?? summary.on_leave ?? 0, '#1d4ed8'],
+      [t.halfDay, summary.half_day ?? 0, '#b45309'],
+    ]
+    const workTotal = workRows.reduce((s, [, v]) => s + Number(v || 0), 0)
+    const absenceTotal = absenceRows.reduce((s, [, v]) => s + Number(v || 0), 0)
+    const summaryRowCount = Math.max(workRows.length, absenceRows.length) + 1
+
+    const summaryBody = Array.from({ length: summaryRowCount }).map((_, idx) => {
+      const isTotal = idx === summaryRowCount - 1
+      const [wLabel = '', wVal = '', wColor = '#0f172a'] = isTotal ? [t.total, workTotal, '#0f172a'] : (workRows[idx] || [])
+      const [aLabel = '', aVal = '', aColor = '#0f172a'] = isTotal ? [t.total, absenceTotal, '#0f172a'] : (absenceRows[idx] || [])
+      const bg = idx % 2 === 0 ? '#ffffff' : '#f9fafb'
+      const fw = isTotal ? '900' : '700'
+      return `<tr style="background:${bg}">
+        <td style="border:1px solid #000;padding:4px 8px;text-align:center;color:${wColor};font-weight:${fw}">${esc(wLabel)}</td>
+        <td style="border:1px solid #000;padding:4px 8px;text-align:center;color:${wColor};font-weight:${fw}">${esc(wVal)}</td>
+        <td style="border:1px solid #000;padding:4px 8px;text-align:center;color:${aColor};font-weight:${fw}">${esc(aLabel)}</td>
+        <td style="border:1px solid #000;padding:4px 8px;text-align:center;color:${aColor};font-weight:${fw}">${esc(aVal)}</td>
+      </tr>`
+    }).join('')
+
+    const totalWorkMins = records.reduce((s, r) => s + Number(r.work_minutes || 0), 0)
+    const totalLateMins = records.reduce((s, r) => s + Number(r.late_minutes || 0), 0)
+
+    const statusText = (raw) => {
+      const key = String(raw || '').toLowerCase()
+      const label = t.statuses[key] || key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) || '-'
+      const color = key === 'present' ? '#047857'
+        : key === 'late' ? '#b45309'
+        : key === 'absent' ? '#be123c'
+        : key === 'day_off' ? '#0369a1'
+        : '#334155'
+      return `<span style="color:${color};font-weight:700">${esc(label)}</span>`
+    }
+
+    const detailRows = records.map((r, idx) => {
+      const d = r.attendance_date ? new Date(`${r.attendance_date}T00:00:00`) : null
+      const dayName = d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString(lang === 'km' ? 'km-KH' : undefined, { weekday: 'short' }) : '-'
+      const bg = idx % 2 === 0 ? '#ffffff' : '#f9fafb'
+      return `<tr style="background:${bg}">
+        <td style="text-align:center">${idx + 1}</td>
+        <td>${esc(r.attendance_date || '-')}</td>
+        <td style="text-align:center">${esc(dayName)}</td>
+        <td style="text-align:center">${esc(shortTime(r.check_in_at) || '–')}</td>
+        <td style="text-align:center">${esc(shortTime(r.check_out_at) || '–')}</td>
+        <td style="text-align:center">${esc(formatWorkHours(r.work_minutes))}</td>
+        <td style="text-align:center">${esc(r.late_minutes > 0 ? `${r.late_minutes}m` : '–')}</td>
+        <td style="text-align:center">${statusText(r.display_status || r.status)}</td>
+      </tr>`
+    }).join('')
+
+    const signatureHtml = withSignature ? `
+    <div class="signatures">
+      ${[
+        [t.preparedBy, t.hrDepartment],
+        [t.reviewedBy, t.departmentManager],
+        [t.approvedBy, t.authorizedSignature],
+      ].map(([title, role]) => `
+        <div class="sig-col">
+          <div class="sig-title">${esc(title)}</div>
+          <div class="sig-line"></div>
+          <div class="sig-role">${esc(role)}</div>
+        </div>
+      `).join('')}
+    </div>` : ''
+
     const win = window.open('', '_blank')
     if (!win) { window.alert('Please allow pop-ups to print.'); return }
-    win.document.write(`<html><head><title>My Attendance ${esc(monthRange.from)} to ${esc(monthRange.to)}</title><style>body{font-family:system-ui,sans-serif;padding:24px;color:#0f172a}h1{font-size:18px;margin:0 0 4px}p{margin:0 0 16px;color:#64748b;font-size:12px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left}th{background:#f1f5f9}</style></head><body><h1>My Attendance Report</h1><p>${esc(formatPeriodLabel(monthRange.from, monthRange.to))}</p><table><thead><tr><th>Date</th><th>Check In</th><th>Check Out</th><th>Hours</th><th>Late</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></body></html>`)
+    win.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${esc(t.title)} - ${esc(empName)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body { font-family: 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Segoe UI', system-ui, sans-serif; color: #000000; margin: 0; padding: 0; font-size: 11px; line-height: 1.45; }
+    .title-bar { border-bottom: 2px solid #000000; padding-bottom: 12px; margin-bottom: 20px; text-align: center; }
+    .title-bar h1 { margin: 0; font-size: 19px; font-weight: 900; letter-spacing: 0.04em; color: #000000; }
+    .top-grid { display: grid; grid-template-columns: 0.72fr 1.28fr; gap: 24px; align-items: start; margin-bottom: 20px; }
+    .emp-info h2 { margin: 0 0 12px; font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; color: #000000; }
+    .emp-rows { display: grid; grid-template-columns: 120px 1fr; gap: 8px 10px; font-size: 11.5px; }
+    .emp-rows .lbl { font-weight: 700; }
+    .sum-table { width: 100%; border-collapse: collapse; font-size: 11.5px; color: #000000; }
+    .sum-table th { border: 1px solid #000000; padding: 5px 8px; font-weight: 900; background: #fff; }
+    .detail-table { width: 100%; border-collapse: collapse; font-size: 11px; color: #000000; }
+    .detail-table th { border: 1px solid #000000; padding: 6px 8px; background: #f8fafc; font-weight: 800; text-align: center; color: #000000; }
+    .detail-table td { border: 1px solid #000000; padding: 5px 8px; }
+    .detail-table tfoot td { border: 1px solid #000000; padding: 6px 8px; font-weight: 900; background: #f8fafc; }
+    .signatures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 38px; text-align: center; page-break-inside: avoid; }
+    .sig-title { font-weight: 700; font-size: 11.5px; color: #000000; }
+    .sig-line { margin: 52px auto 0; width: 160px; border-bottom: 1px dotted #000000; }
+    .sig-role { margin-top: 8px; font-weight: 600; font-size: 11px; color: #000000; }
+    .doc-footer { margin-top: 32px; border-top: 2px solid #000000; padding-top: 10px; text-align: center; font-size: 10px; font-weight: 600; color: #334155; }
+    @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  </style>
+</head>
+<body>
+  <div class="title-bar">
+    <h1>${esc(t.title)}</h1>
+  </div>
+
+  <div class="top-grid">
+    <div class="emp-info">
+      <h2>${esc(t.employeeInfo)}</h2>
+      <div class="emp-rows">
+        <div class="lbl">${esc(t.employeeName)}:</div><div>${esc(empName)}</div>
+        <div class="lbl">${esc(t.employeeId)}:</div><div>${esc(empCode)}</div>
+        <div class="lbl">${esc(t.position)}:</div><div>${esc(empPos)}</div>
+        <div class="lbl">${esc(t.department)}:</div><div>${esc(empDept)}</div>
+        <div class="lbl">${esc(t.period)}:</div><div>${esc(periodText)}</div>
+        <div class="lbl">${esc(t.workingHours)}:</div><div>${esc(formatWorkHours(totalWorkMins))}</div>
+      </div>
+    </div>
+
+    <table class="sum-table">
+      <thead>
+        <tr><th colspan="4" style="text-align:left">${esc(t.attendanceSummary)}</th></tr>
+        <tr>
+          <th>${esc(t.work)}</th>
+          <th style="width:52px">${esc(t.qty)}</th>
+          <th>${esc(t.absence)}</th>
+          <th style="width:52px">${esc(t.qty)}</th>
+        </tr>
+      </thead>
+      <tbody>${summaryBody}</tbody>
+    </table>
+  </div>
+
+  <table class="detail-table">
+    <thead>
+      <tr>
+        <th style="width:40px">${esc(t.no)}</th>
+        <th>${esc(t.date)}</th>
+        <th>${esc(t.day)}</th>
+        <th>${esc(t.checkIn)}</th>
+        <th>${esc(t.checkOut)}</th>
+        <th>${esc(t.workingHours)}</th>
+        <th>${esc(t.lateCol)}</th>
+        <th>${esc(t.status)}</th>
+      </tr>
+    </thead>
+    <tbody>${detailRows || `<tr><td colspan="8" style="text-align:center;color:#64748b;padding:18px">${esc(t.empty)}</td></tr>`}</tbody>
+    <tfoot>
+      <tr>
+        <td colspan="5" style="text-align:right">${esc(t.total)} (${records.length})</td>
+        <td style="text-align:center">${esc(formatWorkHours(totalWorkMins))}</td>
+        <td style="text-align:center">${totalLateMins > 0 ? `${totalLateMins}m` : '–'}</td>
+        <td></td>
+      </tr>
+    </tfoot>
+  </table>
+
+  ${signatureHtml}
+
+  <div class="doc-footer">${esc(t.company)}</div>
+</body>
+</html>`)
     win.document.close()
     win.focus()
-    win.print()
+    setTimeout(() => win.print(), 200)
   }
   const resetMobileFilters = () => {
     setMonth(currentMonth())
@@ -104,17 +386,48 @@ export default function MyAttendanceReportsPage({ user, openPermissionRequest })
     setBranch('')
   }
 
-  const exportCsv = async () => {
+  const exportCsv = async ({ lang = reportLang, withSignature = includeSignature } = {}) => {
     setExporting(true)
     try {
-      const params = periodParams()
-      if (status) params.status = status
-      if (type) params.type = type
-      const res = await api.get('/attendance/reports/export', { params, responseType: 'blob' })
-      const url = URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }))
+      const t = REPORT_COPY[lang] || REPORT_COPY.en
+      const emp = data.employee || user?.employee || {}
+      const empName = emp.full_name || [emp.first_name, emp.last_name].filter(Boolean).join(' ') || user?.name || 'Employee'
+      const empCode = emp.employee_code || '-'
+      const csvCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`
+
+      const lines = [
+        [t.title, formatPeriodLabel(monthRange.from, monthRange.to)],
+        [t.employeeName, empName, t.employeeId, empCode],
+        [],
+        [t.no, t.date, t.day, t.checkIn, t.checkOut, t.workingHours, t.late, t.status],
+      ]
+
+      records.forEach((r, idx) => {
+        const d = r.attendance_date ? new Date(`${r.attendance_date}T00:00:00`) : null
+        const dayName = d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString(lang === 'km' ? 'km-KH' : undefined, { weekday: 'short' }) : '-'
+        const statusKey = String(r.display_status || r.status || '').toLowerCase()
+        const statusLabel = t.statuses[statusKey] || statusKey.replace(/_/g, ' ')
+        lines.push([
+          idx + 1,
+          r.attendance_date || '-',
+          dayName,
+          shortTime(r.check_in_at) || '-',
+          shortTime(r.check_out_at) || '-',
+          formatWorkHours(r.work_minutes),
+          r.late_minutes > 0 ? `${r.late_minutes}m` : '0m',
+          statusLabel,
+        ])
+      })
+
+      if (withSignature) {
+        lines.push([], [t.empSig, empName], [t.mgrSig, t.sigDate])
+      }
+
+      const csv = '\uFEFF' + lines.map((row) => row.map(csvCell).join(',')).join('\n')
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
       const link = document.createElement('a')
       link.href = url
-      link.download = `my-attendance-${monthRange.from}-to-${monthRange.to}.csv`
+      link.download = `my-attendance-${lang}-${monthRange.from}-to-${monthRange.to}.csv`
       link.click()
       URL.revokeObjectURL(url)
     } catch {
@@ -135,24 +448,7 @@ export default function MyAttendanceReportsPage({ user, openPermissionRequest })
   return (
     <>
       <div className="w-full space-y-3.5 pb-24 lg:hidden">
-        {detail ? (
-          <MobileAttendanceDetail
-            record={detail}
-            onBack={() => setDetail(null)}
-          />
-        ) : mobileFullOpen ? (
-          <MobileFullAttendanceView
-            activeTab={mobileFullTab}
-            setActiveTab={setMobileFullTab}
-            records={records}
-            month={viewMonth}
-            summary={summary}
-            onBack={() => setMobileFullOpen(false)}
-            onMonthChange={changeViewMonth}
-            onSelectDate={(row) => row && setDetail(row)}
-          />
-        ) : (
-          <>
+        <>
             <MobileFilters
               period={period}
               customFrom={customFrom}
@@ -174,8 +470,8 @@ export default function MyAttendanceReportsPage({ user, openPermissionRequest })
             <MobileReportActions
               canExport={canExport}
               exporting={exporting}
-              onExport={exportCsv}
-              onPrint={printReport}
+              onExport={() => setReportModal('excel')}
+              onPrint={() => setReportModal('print')}
               onCorrection={() => openPermissionRequest?.('Missing Check In')}
             />
             <section>
@@ -186,16 +482,25 @@ export default function MyAttendanceReportsPage({ user, openPermissionRequest })
             <section>
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <Calendar size={20} className="text-emerald-500" />
-                  <h3 className="text-base font-extrabold text-slate-950 dark:text-white">Attendance History</h3>
+                  <Calendar size={18} className="text-emerald-600 dark:text-emerald-400" />
+                  <h3 className="text-base font-extrabold text-slate-950 dark:text-white">
+                    Attendance History
+                    {!loading && records.length > 0 && (
+                      <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        {records.length}
+                      </span>
+                    )}
+                  </h3>
                 </div>
-                <button
-                  type="button"
-                  className="flex items-center gap-1 text-sm font-bold text-emerald-600 dark:text-emerald-400"
-                  onClick={() => setMobileFullOpen(true)}
-                >
-                  View All <ChevronRight size={16} />
-                </button>
+                {records.length > 0 && (
+                  <button
+                    type="button"
+                    className="flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400"
+                    onClick={() => { setMobileFullTab('timeline'); setMobileFullOpen(true) }}
+                  >
+                    Timeline <ChevronRight size={15} />
+                  </button>
+                )}
               </div>
 
               {loading ? (
@@ -204,23 +509,34 @@ export default function MyAttendanceReportsPage({ user, openPermissionRequest })
                 <EmptyState title="No attendance records" description="No data for this period." />
               ) : (
                 <div className="grid gap-3 md:grid-cols-2">
-                  {mobileRecords.map((row) => (
+                  {records.map((row) => (
                     <MobileDayCard key={row.id} row={row} onTap={() => setDetail(row)} />
                   ))}
                 </div>
               )}
             </section>
-
-            <MobileCalendar
-              month={viewMonth}
-              records={records}
-              selectedDate=""
-              onMonthChange={changeViewMonth}
-              onSelectDate={(row) => row && setDetail(row)}
-            />
           </>
-        )}
       </div>
+
+      {mobileFullOpen && !detail && (
+        <MobileFullAttendanceView
+          activeTab={mobileFullTab}
+          setActiveTab={setMobileFullTab}
+          records={records}
+          month={viewMonth}
+          summary={summary}
+          onBack={() => setMobileFullOpen(false)}
+          onMonthChange={changeViewMonth}
+          onSelectDate={(row) => row && setDetail(row)}
+        />
+      )}
+
+      {detail && (
+        <MobileAttendanceDetail
+          record={detail}
+          onBack={() => setDetail(null)}
+        />
+      )}
 
       <div className="hidden lg:block">
         <MyAttendanceReportsDesktop
@@ -247,7 +563,8 @@ export default function MyAttendanceReportsPage({ user, openPermissionRequest })
           onView={setDetail}
           canExport={canExport}
           exporting={exporting}
-          exportCsv={exportCsv}
+          exportCsv={() => setReportModal('excel')}
+          onPrint={() => setReportModal('print')}
           openPermissionRequest={openPermissionRequest}
         />
       </div>
@@ -257,50 +574,150 @@ export default function MyAttendanceReportsPage({ user, openPermissionRequest })
         <AttendanceDetailModal record={detail} onClose={() => setDetail(null)} canEdit={false} />
         </div>
       )}
+
+      {reportModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-xs sm:items-center sm:p-4"
+          onClick={() => setReportModal(null)}
+        >
+          <div
+            className="w-full max-w-md overflow-hidden rounded-t-3xl border border-slate-200/80 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                  {reportModal === 'print' ? <Printer size={19} /> : <FileSpreadsheet size={19} />}
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-950 dark:text-white">
+                    {reportModal === 'print' ? 'Print Report Options' : 'Export Excel Options'}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Choose report language and signature option
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReportModal(null)}
+                className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                aria-label="Close"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="space-y-4 p-5">
+              <div>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  Report Language
+                </p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {[
+                    { id: 'en', title: 'English', sub: 'Standard English' },
+                    { id: 'km', title: 'ភាសាខ្មែរ', sub: 'Khmer Report' },
+                  ].map((opt) => {
+                    const active = reportLang === opt.id
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setReportLang(opt.id)}
+                        className={clsx(
+                          'rounded-xl border p-3 text-left transition',
+                          active
+                            ? 'border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/15 dark:border-emerald-500 dark:bg-emerald-950/30'
+                            : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900',
+                        )}
+                      >
+                        <p className="text-sm font-bold text-slate-900 dark:text-white">{opt.title}</p>
+                        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{opt.sub}</p>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200/85 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/40">
+                <div>
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">Include Signature</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Show Employee &amp; Manager / HR signature lines
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={includeSignature}
+                  onChange={(e) => setIncludeSignature(e.target.checked)}
+                  className="h-4 w-4 accent-emerald-600"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 border-t border-slate-100 px-5 py-4 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setReportModal(null)}
+                className="h-10 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const mode = reportModal
+                  setReportModal(null)
+                  if (mode === 'print') {
+                    printReport({ lang: reportLang, withSignature: includeSignature })
+                  } else {
+                    exportCsv({ lang: reportLang, withSignature: includeSignature })
+                  }
+                }}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
+              >
+                {reportModal === 'print' ? <Printer size={15} /> : <FileSpreadsheet size={15} />}
+                {reportModal === 'print' ? 'Print Report' : 'Export Excel'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }
 
-function MobileReportActions({ canExport, exporting, onExport, onPrint, onCorrection }) {
+function MobileReportActions({ canExport, exporting, onExport, onPrint }) {
   const [open, setOpen] = useState(false)
+  if (!canExport) return null
 
   return (
     <section className="flex items-center gap-2">
-      {canExport && (
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            disabled={exporting}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-xs transition active:scale-[0.99] disabled:opacity-60"
-          >
-            <Download size={14} />
-            {exporting ? 'Exporting...' : 'Export'}
-            <ChevronDown size={14} className={clsx('transition', open && 'rotate-180')} />
-          </button>
-          {open && (
-            <>
-              <button type="button" aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setOpen(false)} />
-              <div className="absolute left-0 top-[calc(100%+0.4rem)] z-20 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
-                <button type="button" onClick={() => { setOpen(false); onExport() }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
-                  <FileSpreadsheet size={15} className="text-emerald-600" /> Excel (.csv)
-                </button>
-                <button type="button" onClick={() => { setOpen(false); onPrint() }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
-                  <Printer size={15} className="text-slate-500" /> Print
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-      <button
-        type="button"
-        onClick={onCorrection}
-        className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800 transition active:scale-[0.99] dark:border-slate-800 dark:bg-slate-900 dark:text-white sm:flex-none"
-      >
-        <ClipboardList size={14} />
-        Request Correction
-      </button>
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          disabled={exporting}
+          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-xs transition active:scale-[0.99] disabled:opacity-60"
+        >
+          <Download size={14} />
+          {exporting ? 'Exporting...' : 'Export'}
+          <ChevronDown size={14} className={clsx('transition', open && 'rotate-180')} />
+        </button>
+        {open && (
+          <>
+            <button type="button" aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setOpen(false)} />
+            <div className="absolute left-0 top-[calc(100%+0.4rem)] z-20 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+              <button type="button" onClick={() => { setOpen(false); onExport() }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+                <FileSpreadsheet size={15} className="text-emerald-600" /> Excel (.csv)
+              </button>
+              <button type="button" onClick={() => { setOpen(false); onPrint() }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+                <Printer size={15} className="text-slate-500" /> Print
+              </button>
+            </div>
+          </>
+        )}
+      </div>
     </section>
   )
 }
@@ -385,7 +802,7 @@ function MobileFilters({
 }) {
   const [expanded, setExpanded] = useState(false)
   const locations = useMemo(() => [...new Set(allRecords.map((record) => formatBranchName(record.branch)).filter(Boolean))], [allRecords])
-  const field = 'h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100'
+  const field = 'h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100'
 
   return (
     <section className="rounded-xl border border-slate-200/90 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
@@ -412,16 +829,6 @@ function MobileFilters({
             <option value="custom">Custom</option>
           </select>
         </MobileFilterField>
-        {period === 'custom' && (
-          <>
-            <MobileFilterField label="From">
-              <input className={field} type="date" value={customFrom} max={customTo || undefined} onChange={(event) => onCustomFromChange(event.target.value)} />
-            </MobileFilterField>
-            <MobileFilterField label="To">
-              <input className={field} type="date" value={customTo} min={customFrom || undefined} onChange={(event) => onCustomToChange(event.target.value)} />
-            </MobileFilterField>
-          </>
-        )}
         <MobileFilterField label="Status">
           <select className={field} value={status} onChange={(event) => onStatusChange(event.target.value)}>
             <option value="">All Status</option>
@@ -435,6 +842,16 @@ function MobileFilters({
             <option value="absent">Absent</option>
           </select>
         </MobileFilterField>
+        {period === 'custom' && (
+          <div className="col-span-2 grid grid-cols-2 gap-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-950/40 md:col-span-4">
+            <MobileFilterField label="From">
+              <input className={field} type="date" value={customFrom} max={customTo || undefined} onChange={(event) => onCustomFromChange(event.target.value)} />
+            </MobileFilterField>
+            <MobileFilterField label="To">
+              <input className={field} type="date" value={customTo} min={customFrom || undefined} onChange={(event) => onCustomToChange(event.target.value)} />
+            </MobileFilterField>
+          </div>
+        )}
         {(expanded || type || branch) && (
           <>
             <MobileFilterField label="Type">
@@ -462,7 +879,7 @@ function MobileFilters({
 }
 function MobileFilterField({ label, children }) {
   return (
-    <label className="block">
+    <label className="block min-w-0">
       <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
       {children}
     </label>
@@ -511,7 +928,7 @@ function MobileDayCard({ row, onTap }) {
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <p className="truncate text-sm font-extrabold text-slate-950 dark:text-white">{timeRange(row)}</p>
+            <p className="break-words text-sm font-extrabold leading-snug text-slate-950 dark:text-white">{timeRange(row)}</p>
             <StatusBadge status={displayStatus} />
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
@@ -590,37 +1007,40 @@ function MobileFullAttendanceView({
   activeTab, setActiveTab, records, month, summary, onBack, onMonthChange, onSelectDate,
 }) {
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-3">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-50 dark:bg-slate-950 lg:hidden">
+      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
         <button
           type="button"
-          className="grid h-11 w-11 place-items-center rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-white"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-900 shadow-2xs transition active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           onClick={onBack}
           aria-label="Back"
         >
-          <ArrowLeft size={21} />
+          <ArrowLeft size={19} />
         </button>
         <div className="min-w-0">
-          <h2 className="truncate text-xl font-extrabold text-slate-950 dark:text-white">My Attendance History</h2>
-          <p className="text-sm font-semibold text-slate-500">{formatMonthLabel(month)}</p>
+          <h2 className="text-base font-extrabold text-slate-950 dark:text-white">My Attendance History</h2>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {formatMonthLabel(month)} · {records.length} {records.length === 1 ? 'record' : 'records'}
+          </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-3 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        {['history', 'calendar', 'timeline'].map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => setActiveTab(tab)}
-            className={clsx(
-              'h-12 rounded-xl text-sm font-extrabold capitalize transition',
-              activeTab === tab ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20' : 'text-slate-700 dark:text-slate-200',
-            )}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
+      <div className="space-y-4 p-4 pb-10">
+        <div className="grid grid-cols-2 rounded-2xl border border-slate-200 bg-white p-1 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+          {['history', 'timeline'].map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setActiveTab(tab)}
+              className={clsx(
+                'h-11 rounded-xl text-sm font-bold capitalize transition',
+                activeTab === tab ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300',
+              )}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
 
       {activeTab === 'history' && (
         records.length === 0 ? (
@@ -667,22 +1087,31 @@ function MobileFullAttendanceView({
           </section>
         )
       )}
+      </div>
     </div>
   )
 }
 
 function MobileAttendanceDetail({ record, onBack }) {
   return (
-    <div className="space-y-3">
-      <MobileDetailCard record={record} />
-      <button
-        type="button"
-        className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-extrabold text-slate-800 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
-        onClick={onBack}
-      >
-        <ArrowLeft size={17} />
-        Back
-      </button>
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-50 dark:bg-slate-950 lg:hidden">
+      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
+        <button
+          type="button"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-900 shadow-2xs transition active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          onClick={onBack}
+          aria-label="Back"
+        >
+          <ArrowLeft size={19} />
+        </button>
+        <div className="min-w-0">
+          <h2 className="text-base font-extrabold text-slate-950 dark:text-white">{formatMobileDate(record.attendance_date)}</h2>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{formatDayShort(record.attendance_date)}</p>
+        </div>
+      </div>
+      <div className="p-4 pb-10">
+        <MobileDetailCard record={record} />
+      </div>
     </div>
   )
 }

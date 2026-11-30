@@ -9,11 +9,11 @@
   --safe-area-right: env(safe-area-inset-right, 0px);
 
   --font-en-sans:
-    "Plus Jakarta Sans", "Inter", "Kantumruy Pro", "Battambang", "Noto Sans Khmer",
+    "Plus Jakarta Sans", "Inter", "Kantumruy Pro", "Noto Sans Khmer", "Battambang",
     "Khmer OS Siemreap", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", sans-serif;
   --font-km-sans:
-    "Kantumruy Pro", "Battambang", "Noto Sans Khmer", "Khmer OS Siemreap",
+    "Kantumruy Pro", "Noto Sans Khmer", "Battambang", "Khmer OS Siemreap",
     "Khmer OS", "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -38,8 +38,13 @@ body {
   -webkit-overflow-scrolling: touch;
   font-family: var(--font-en-sans);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  background: #eef2f6;
+  background: #ffffff;
   color: #172033;
+}
+
+html.dark body {
+  background: #020617;
+  color: #f1f5f9;
 }
 
 /* Prevent accidental double-tap zoom on interactive elements without blocking scroll */
@@ -118,8 +123,19 @@ body.dark {
 .lang-km select,
 .lang-km textarea {
   font-family: var(--font-km-sans);
-  letter-spacing: 0 !important;
   font-feature-settings: normal;
+  font-synthesis-weight: none;
+}
+
+.lang-km,
+.lang-km * {
+  letter-spacing: 0 !important;
+}
+
+/* Kantumruy Pro maxes out at 700; cap heavier weights to avoid muddy faux-bold strokes */
+.lang-km .font-extrabold,
+.lang-km .font-black {
+  font-weight: 700;
 }
 
 /* Khmer typography tuning: prevent clipping of upper/lower vowels (ស្រៈលើ / ស្រៈក្រោម / ជើងអក្សរ) */
@@ -128,7 +144,12 @@ body.dark {
 .lang-km h3,
 .lang-km h4 {
   line-height: 1.5 !important;
-  letter-spacing: 0 !important;
+}
+
+.lang-km .leading-none,
+.lang-km .leading-tight,
+.lang-km .leading-snug {
+  line-height: 1.5;
 }
 
 .lang-km p,
@@ -138,25 +159,34 @@ body.dark {
 .lang-km th,
 .lang-km li,
 .lang-km button,
-.lang-km a {
+.lang-km a,
+.lang-km input,
+.lang-km select,
+.lang-km textarea {
   line-height: 1.65;
 }
 
-/* Give small badges & pills slightly more readable size in Khmer */
+/* Compensate for Kantumruy Pro's smaller optical size vs Inter/Plus Jakarta Sans */
 .lang-km .text-\[10px\],
 .lang-km .text-\[11px\] {
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.55;
 }
 
 .lang-km .text-xs {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   line-height: 1.6;
 }
 
+.lang-km .text-sm {
+  font-size: 0.90625rem;
+  line-height: 1.65;
+}
+
 .lang-km .truncate {
-  padding-top: 1px;
-  padding-bottom: 1px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  line-height: 1.55;
 }
 
 @keyframes loading-shimmer {
@@ -206,8 +236,9 @@ body.dark {
 
   .monthly-report-print-sheet.monthly-report-print-km,
   .monthly-report-print-sheet.monthly-report-print-km * {
-    font-family: "Kantumruy Pro", "Battambang", "Khmer OS Siemreap", "Khmer OS", "Noto Sans Khmer", Arial, sans-serif !important;
+    font-family: "Kantumruy Pro", "Noto Sans Khmer", "Battambang", "Khmer OS Siemreap", "Khmer OS", Arial, sans-serif !important;
     letter-spacing: 0 !important;
+    line-height: 1.55;
   }
 
   .monthly-report-print-sheet.monthly-report-print-km {

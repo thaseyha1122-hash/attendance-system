@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\EmployeeSchedule;
 use App\Models\WorkSchedule;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class WorkScheduleController extends Controller
 {
@@ -62,6 +63,36 @@ class WorkScheduleController extends Controller
         return $assignment->load('schedule', 'employee');
     }
 
+    public function bulkAssign(Request $request)
+    {
+        $data = $request->validate([
+            'employee_ids'   => ['required', 'array', 'min:1'],
+            'employee_ids.*' => ['required', 'integer', 'exists:employees,id'],
+            'schedule_id'    => ['required', 'exists:work_schedules,id'],
+            'effective_date' => ['required', 'date'],
+        ]);
+
+        $employeeIds = array_values(array_unique(array_map('intval', $data['employee_ids'])));
+
+        DB::transaction(function () use ($employeeIds, $data) {
+            foreach ($employeeIds as $employeeId) {
+                EmployeeSchedule::updateOrCreate(
+                    ['employee_id' => $employeeId],
+                    [
+                        'schedule_id'    => $data['schedule_id'],
+                        'effective_date' => $data['effective_date'],
+                    ],
+                );
+            }
+        });
+
+        return response()->json([
+            'assigned_count' => count($employeeIds),
+            'schedule_id'    => (int) $data['schedule_id'],
+            'effective_date' => $data['effective_date'],
+        ]);
+    }
+
     public function assignments()
     {
         return [
@@ -69,10 +100,11 @@ class WorkScheduleController extends Controller
                 ->orderBy('effective_date', 'desc')
                 ->get(),
             'employees' => Employee::query()
+                ->with('department:id,name')
                 ->where('status', 'active')
                 ->orderBy('first_name')
                 ->orderBy('last_name')
-                ->get(['id', 'first_name', 'last_name', 'employee_code']),
+                ->get(['id', 'first_name', 'last_name', 'employee_code', 'department_id', 'photo_path']),
         ];
     }
 

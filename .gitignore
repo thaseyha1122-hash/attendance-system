@@ -46,6 +46,5 @@ Thumbs.db
 composer.exe
 
 # task/
-# database/
 # deploy/
-database/
+/database/

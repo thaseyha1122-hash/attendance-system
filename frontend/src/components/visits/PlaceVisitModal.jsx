@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Camera, ChevronLeft, Clock, Loader2, MapPin, Play, Save, Square, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AlertCircle, Camera, Clock, Loader2, MapPin, Play, RefreshCw, Save, Square, Store, X } from 'lucide-react'
 import clsx from 'clsx'
 import { api } from '../../services/api'
 import { apiError } from '../../utils/format'
 import { compressImageForUpload } from '../../utils/imageCapture'
+import { geolocationErrorMessage, isGeolocationSupported, isSecureGeolocationContext } from '../../utils/geolocation'
+import { reverseGeocode } from '../../utils/geocode'
 
 export default function PlaceVisitModal({ activeVisit, onClose, onSaved }) {
   const isEnding = Boolean(activeVisit)
@@ -17,54 +19,69 @@ export default function PlaceVisitModal({ activeVisit, onClose, onSaved }) {
   const [now, setNow] = useState(new Date())
   const fileRef = useRef(null)
 
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(id)
-  }, [])
-
-  useEffect(() => {
-    requestLocation()
-    return () => {
-      if (photoPreview?.startsWith('blob:')) URL.revokeObjectURL(photoPreview)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
+  const startedAt = activeVisit?.started_at
   const duration = useMemo(() => {
-    if (!activeVisit?.started_at) return '00:00:00'
-    const seconds = Math.max(0, Math.floor((now - new Date(activeVisit.started_at)) / 1000))
+    if (!startedAt) return '00:00:00'
+    const seconds = Math.max(0, Math.floor((now - new Date(startedAt)) / 1000))
     const h = Math.floor(seconds / 3600)
     const m = Math.floor((seconds % 3600) / 60)
     const s = seconds % 60
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-  }, [activeVisit?.started_at, now])
+  }, [startedAt, now])
 
-  const requestLocation = () => {
-    if (!navigator.geolocation) {
-      setError('GPS not supported on this device.')
+  const requestLocation = useCallback(() => {
+    setError('')
+    if (!isGeolocationSupported()) {
+      setError(geolocationErrorMessage({ code: 'UNSUPPORTED' }))
+      setGpsStatus('denied')
+      return
+    }
+    if (!isSecureGeolocationContext()) {
+      setError(geolocationErrorMessage({}))
       setGpsStatus('denied')
       return
     }
 
     setGpsStatus('requesting')
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
         const latitude = pos.coords.latitude
         const longitude = pos.coords.longitude
-        setCoords({
-          latitude,
-          longitude,
-          address: `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`,
-        })
+        const fallback = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`
+        setCoords({ latitude, longitude, address: fallback })
         setGpsStatus('granted')
+        try {
+          const fullAddress = await reverseGeocode(latitude, longitude)
+          if (fullAddress) {
+            setCoords({ latitude, longitude, address: fullAddress })
+          }
+        } catch {
+          // Keep coordinate fallback if reverse geocode fails
+        }
       },
-      () => {
+      (err) => {
         setGpsStatus('denied')
-        setError('Cannot read GPS. Please allow location permission and try again.')
+        setError(geolocationErrorMessage(err))
       },
-      { enableHighAccuracy: true },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 },
     )
-  }
+  }, [])
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(id)
+  }, [])
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      requestLocation()
+    }, 0)
+    return () => {
+      clearTimeout(t)
+      if (photoPreview?.startsWith('blob:')) URL.revokeObjectURL(photoPreview)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestLocation])
 
   const handlePhoto = async (event) => {
     const file = event.target.files?.[0]
@@ -113,113 +130,201 @@ export default function PlaceVisitModal({ activeVisit, onClose, onSaved }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-white dark:bg-slate-950 sm:grid sm:place-items-center sm:bg-slate-950/70 sm:p-4 sm:backdrop-blur-sm">
-      <div className="flex h-full w-full flex-col bg-white dark:bg-slate-950 sm:h-auto sm:max-h-[94vh] sm:max-w-md sm:overflow-hidden sm:rounded-3xl sm:shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between px-5 py-4">
-          <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-xl text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-900">
-            <ChevronLeft size={24} />
-          </button>
-          <h2 className="text-lg font-bold text-slate-950 dark:text-white">{isEnding ? 'End Place Visit' : 'Start Place Visit'}</h2>
-          <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-900">
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-xs sm:items-center sm:p-4"
+      onClick={() => { if (!saving) onClose() }}
+    >
+      <div
+        className="flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-slate-950 sm:max-w-md sm:rounded-2xl sm:border sm:border-slate-200/80 dark:sm:border-slate-800"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+          <div className="flex items-center gap-3">
+            <div className={clsx(
+              'grid h-10 w-10 shrink-0 place-items-center rounded-xl',
+              isEnding
+                ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400'
+                : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400',
+            )}>
+              <Store size={19} />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-slate-950 dark:text-white">
+                {isEnding ? 'End Place Visit' : 'Start Place Visit'}
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {isEnding ? 'Capture closing photo and save visit' : 'Capture photo and live GPS location'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="grid h-9 w-9 place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            aria-label="Close"
+          >
             <X size={18} />
           </button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-5">
+        {/* Body */}
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {isEnding && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/20">
-              <div className="flex items-center gap-2 text-sm font-bold text-emerald-700 dark:text-emerald-300">
-                <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500" />
-                Visit in progress
+            <div className="flex items-center justify-between rounded-2xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-3.5 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+                  Visit in progress
+                </div>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Started at {new Date(activeVisit.started_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </p>
               </div>
-              <p className="mt-3 text-4xl font-bold tabular-nums text-slate-950 dark:text-white">{duration}</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Started at {new Date(activeVisit.started_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </p>
+              <p className="text-2xl font-extrabold tabular-nums text-slate-950 dark:text-white">{duration}</p>
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            className={clsx(
-              'flex w-full items-center gap-4 rounded-xl border p-4 text-left shadow-sm',
-              isEnding
-                ? 'border-violet-200 bg-violet-50/60 dark:border-violet-900 dark:bg-violet-950/20'
-                : 'border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/20',
-            )}
-          >
-            <div className={clsx('grid h-14 w-14 shrink-0 place-items-center rounded-xl', isEnding ? 'bg-violet-100 text-violet-600' : 'bg-emerald-100 text-emerald-600')}>
-              {photoPreview ? <img src={photoPreview} alt="" className="h-full w-full rounded-xl object-cover" /> : <Camera size={24} />}
+          {/* Photo Capture */}
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Place Photo <span className="text-rose-500">*</span>
+              </span>
+              {photoPreview && (
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400"
+                >
+                  Retake
+                </button>
+              )}
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="font-bold text-slate-950 dark:text-white">Photo ({isEnding ? 'End' : 'Start'})</p>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{photo ? 'Photo ready' : 'Take a photo of the place'}</p>
-              <p className="mt-0.5 text-xs font-semibold text-slate-400">Required</p>
-            </div>
-            <Camera size={18} className="text-slate-400" />
-          </button>
-          <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhoto} />
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <p className="font-bold text-slate-950 dark:text-white">Note ({isEnding ? 'End' : 'Start'})</p>
+            {photoPreview ? (
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="group relative block w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-900"
+              >
+                <img src={photoPreview} alt="Place preview" className="h-44 w-full object-cover transition group-hover:opacity-90" />
+                <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-xs">
+                  <Camera size={13} />
+                  Change Photo
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="flex w-full items-center gap-3.5 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 text-left transition hover:border-emerald-400 hover:bg-emerald-50/40 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:border-emerald-600"
+              >
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+                  <Camera size={22} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">
+                    Take {isEnding ? 'Closing' : 'Arrival'} Photo
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    Tap to open camera and capture the place
+                  </p>
+                </div>
+              </button>
+            )}
+            <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhoto} />
+          </div>
+
+          {/* Note */}
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Note <span className="font-normal text-slate-400">(optional)</span>
+            </label>
             <textarea
-              className="mt-3 min-h-20 w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
-              placeholder="Write a note..."
+              rows={2}
+              className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-emerald-500"
+              placeholder="Customer name, place details, or remarks..."
               value={note}
               onChange={(event) => setNote(event.target.value)}
             />
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <LiveRow icon={MapPin} label="Current Location" value={coords?.address || (gpsStatus === 'requesting' ? 'Getting location...' : 'Location required')} tone={isEnding ? 'violet' : 'emerald'} onRetry={requestLocation} />
-            <LiveRow icon={Clock} label="Current Time" value={now.toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} tone={isEnding ? 'violet' : 'emerald'} />
+          {/* Live Location & Time */}
+          <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/85 bg-slate-50/50 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/60">
+            <div className="flex items-center gap-3 px-3.5 py-3">
+              <div className={clsx(
+                'grid h-9 w-9 shrink-0 place-items-center rounded-xl',
+                gpsStatus === 'granted'
+                  ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400'
+                  : gpsStatus === 'denied'
+                    ? 'bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400'
+                    : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+              )}>
+                {gpsStatus === 'requesting' ? <Loader2 size={17} className="animate-spin" /> : <MapPin size={17} />}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">GPS Location</p>
+                <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                  {coords?.address || (gpsStatus === 'requesting' ? 'Detecting location…' : 'Location unavailable')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={requestLocation}
+                disabled={gpsStatus === 'requesting'}
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <RefreshCw size={12} className={gpsStatus === 'requesting' ? 'animate-spin' : ''} />
+                Refresh
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3 px-3.5 py-3">
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                <Clock size={17} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Current Time</p>
+                <p className="text-xs font-bold text-slate-900 dark:text-white">
+                  {now.toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                </p>
+              </div>
+            </div>
           </div>
 
-          {error && <div className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-600 dark:bg-rose-950/30 dark:text-rose-300">{error}</div>}
+          {error && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
+              <AlertCircle size={15} className="mt-0.5 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+        </div>
 
+        {/* Footer */}
+        <div className="shrink-0 border-t border-slate-100 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-950">
           <button
             type="button"
             onClick={submit}
             disabled={saving}
             className={clsx(
-              'flex h-14 w-full items-center justify-center gap-2 rounded-xl text-base font-bold text-white shadow-lg transition active:scale-[0.98] disabled:opacity-60',
-              isEnding ? 'bg-red-600 shadow-red-600/20 hover:bg-red-700' : 'bg-emerald-600 shadow-emerald-600/20 hover:bg-emerald-700',
+              'flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold text-white shadow-sm transition active:scale-[0.99] disabled:opacity-60',
+              isEnding ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700',
             )}
           >
-            {saving ? <Loader2 size={20} className="animate-spin" /> : isEnding ? <Save size={20} /> : <Play size={20} />}
+            {saving ? <Loader2 size={18} className="animate-spin" /> : isEnding ? <Save size={18} /> : <Play size={18} />}
             {isEnding ? 'End Place Visit & Save' : 'Start Place Visit'}
           </button>
 
           {isEnding && (
-            <p className="flex items-center justify-center gap-2 text-xs font-semibold text-slate-400">
-              <Square size={12} />
-              Live tracking will stop after saving.
+            <p className="mt-2.5 flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-400">
+              <Square size={10} />
+              Live tracking stops after saving.
             </p>
           )}
         </div>
       </div>
-    </div>
-  )
-}
-
-function LiveRow({ icon: Icon, label, value, tone, onRetry }) {
-  const color = tone === 'violet'
-    ? 'bg-violet-100 text-violet-600 dark:bg-violet-950/50 dark:text-violet-300'
-    : 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300'
-
-  return (
-    <div className="flex items-center gap-3 border-b border-slate-100 p-4 last:border-b-0 dark:border-slate-800">
-      <div className={clsx('grid h-10 w-10 shrink-0 place-items-center rounded-full', color)}>
-        <Icon size={20} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold text-slate-950 dark:text-white">{label}</p>
-        <p className="truncate text-sm text-slate-500 dark:text-slate-400">{value}</p>
-      </div>
-      <button type="button" onClick={onRetry} className={clsx('rounded-full px-2.5 py-1 text-xs font-bold', color)}>
-        LIVE
-      </button>
     </div>
   )
 }

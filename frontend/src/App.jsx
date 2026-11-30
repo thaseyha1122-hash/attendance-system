@@ -20,6 +20,7 @@ import {
   Menu,
   Moon,
   Navigation,
+  RefreshCw,
   Search,
   ShieldCheck,
   User,
@@ -58,6 +59,7 @@ import EmployeePerformancePage from './pages/EmployeePerformancePage'
 import CertificatesPage from './pages/CertificatesPage'
 import MyCertificatesPage from './pages/MyCertificatesPage'
 import CertificateVerifyPage from './pages/CertificateVerifyPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 import PayrollHistoryPage from './pages/PayrollHistoryPage'
 import LoginPage from './pages/LoginPage'
 import MobileNav from './components/layout/MobileNav'
@@ -125,6 +127,21 @@ const rolePermissionSubItems = [
 ]
 
 const ROLE_PERMISSION_TARGETS = new Set(['Roles & Permissions', 'Users & Roles', 'Roles', 'Permissions', 'IP Access'])
+
+const settingsSubItems = [
+  { label: 'General Settings', target: 'General Settings', section: 'general', permissions: ['settings.view', 'settings.manage'] },
+  { label: 'Attendance Rules', target: 'Attendance Rules', section: 'attendance', permissions: ['settings.view', 'settings.manage'] },
+  { label: 'Late Deduction Rules', target: 'Late Deduction Rules', section: 'late-rules', permissions: ['settings.view', 'settings.manage'] },
+  { label: 'Bonus Rules', target: 'Bonus Rules', section: 'bonus-rules', permissions: ['settings.view', 'settings.manage'] },
+  { label: 'Payroll Settings', target: 'Payroll Settings', section: 'payroll', permissions: ['settings.view', 'settings.manage'] },
+  { label: 'Work Schedule', target: 'Work Schedule', section: 'schedule', permissions: ['settings.view', 'settings.manage', 'settings.schedules'] },
+  { label: 'GPS & Tracking', target: 'GPS & Tracking', section: 'gps', permissions: ['settings.view', 'settings.manage'] },
+  { label: 'Telegram Notifications', target: 'Telegram Notifications', section: 'telegram', permissions: ['settings.view', 'settings.manage'] },
+  { label: 'Security Settings', target: 'Security Settings', section: 'security', permissions: ['settings.security', 'settings.manage'] },
+]
+
+const SETTINGS_TARGETS = new Set(['Settings', ...settingsSubItems.map((item) => item.target)])
+
 const ACTIVE_PAGE_KEY = 'attendance_active_page'
 const LANGUAGE_KEY = 'attendance_language'
 const SUPPORTED_LANGUAGES = new Set(['en', 'km'])
@@ -885,6 +902,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
   const [reportsOpen, setReportsOpen] = useState(false)
   const [certificatesOpen, setCertificatesOpen] = useState(false)
   const [rolesOpen, setRolesOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [dark, setDark] = useState(() => localStorage.getItem('attendance_theme') === 'dark')
   const [language, setLanguage] = useState(() => normalizeLanguage(localStorage.getItem(LANGUAGE_KEY)))
   const [user, setUser] = useState(() => readCachedUser())
@@ -902,8 +920,32 @@ function AppShell({ isLoaded, initialBranding = {} }) {
   const [quickSearchOpen, setQuickSearchOpen] = useState(false)
   const [quickSearchQuery, setQuickSearchQuery] = useState('')
   const [payrollHistoryMonth, setPayrollHistoryMonth] = useState(null)
+  const [barsHidden, setBarsHidden] = useState(false)
+  const [pullDistance, setPullDistance] = useState(0)
+  const [pullRefreshing, setPullRefreshing] = useState(false)
   const bootstrapRequestRef = useRef(null)
   const [data, setData] = useState(() => readCachedBootstrap(initialBranding))
+
+  useEffect(() => {
+    setBarsHidden(false)
+  }, [active])
+
+  useEffect(() => {
+    let lastY = window.scrollY || 0
+    const onScroll = () => {
+      const currentY = window.scrollY || 0
+      if (currentY <= 24) {
+        setBarsHidden(false)
+      } else if (currentY - lastY > 10) {
+        setBarsHidden(true)
+      } else if (lastY - currentY > 10) {
+        setBarsHidden(false)
+      }
+      lastY = currentY
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   useNativeTranslations(language)
 
@@ -1001,10 +1043,66 @@ function AppShell({ isLoaded, initialBranding = {} }) {
   }, [loadRealData])
 
   useEffect(() => {
+    const color = dark ? '#020617' : '#ffffff'
     document.documentElement.classList.toggle('dark', dark)
     document.body.classList.toggle('dark', dark)
+    document.documentElement.style.backgroundColor = color
+    const themeMeta = document.querySelector('meta[name="theme-color"]')
+    if (themeMeta) themeMeta.setAttribute('content', color)
+    const appleStatus = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+    if (appleStatus) appleStatus.setAttribute('content', dark ? 'black-translucent' : 'default')
     localStorage.setItem('attendance_theme', dark ? 'dark' : 'light')
   }, [dark])
+
+  useEffect(() => {
+    let startY = 0
+    let pulling = false
+    let currentPull = 0
+
+    const onTouchStart = (e) => {
+      if (window.scrollY <= 0 && !modal && !attendanceAction && !sidebarOpen && e.touches.length === 1) {
+        startY = e.touches[0].clientY
+        pulling = true
+        currentPull = 0
+      } else {
+        pulling = false
+      }
+    }
+
+    const onTouchMove = (e) => {
+      if (!pulling || e.touches.length !== 1) return
+      const delta = e.touches[0].clientY - startY
+      if (delta > 12 && window.scrollY <= 0) {
+        currentPull = Math.min((delta - 12) * 0.55, 72)
+        setPullDistance(currentPull)
+      } else {
+        if (delta <= 0) pulling = false
+        currentPull = 0
+        setPullDistance(0)
+      }
+    }
+
+    const onTouchEnd = () => {
+      if (!pulling) return
+      pulling = false
+      if (currentPull >= 45) {
+        setPullRefreshing(true)
+        setPullDistance(48)
+        window.location.reload()
+      } else {
+        setPullDistance(0)
+      }
+    }
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true })
+    window.addEventListener('touchmove', onTouchMove, { passive: true })
+    window.addEventListener('touchend', onTouchEnd, { passive: true })
+    return () => {
+      window.removeEventListener('touchstart', onTouchStart)
+      window.removeEventListener('touchmove', onTouchMove)
+      window.removeEventListener('touchend', onTouchEnd)
+    }
+  }, [modal, attendanceAction, sidebarOpen])
 
   useEffect(() => {
     if (user) {
@@ -1058,17 +1156,19 @@ function AppShell({ isLoaded, initialBranding = {} }) {
     setLoggingOut(true)
     try {
       await authService.logout()
+    } catch {
+      // Clear local session even if the server logout request fails.
+    } finally {
       localStorage.removeItem(ACTIVE_PAGE_KEY)
       setUser(null)
       setActive('Dashboard')
-    } finally {
       setLoggingOut(false)
       setLogoutConfirmOpen(false)
     }
   }
 
   const requestLogout = () => {
-    setProfileMenuOpen(false)
+    setUserMenuOpen(false)
     setLogoutConfirmOpen(true)
   }
 
@@ -1159,6 +1259,9 @@ function AppShell({ isLoaded, initialBranding = {} }) {
   const filteredRolePermissionSubItems = rolePermissionSubItems.filter((item) => canAccess(user, item.permissions))
   const isRolesGroupActive = ROLE_PERMISSION_TARGETS.has(active)
   const isRolesExpanded = rolesOpen || isRolesGroupActive
+  const filteredSettingsSubItems = settingsSubItems.filter((item) => canAccess(user, item.permissions))
+  const isSettingsGroupActive = SETTINGS_TARGETS.has(active)
+  const isSettingsExpanded = settingsOpen || isSettingsGroupActive
 
   const mainSidebarItems = sidebarMainItems.filter((item) => canAccess(user, item.permissions))
   const manageSidebarItems = sidebarManageItems.filter((item) => {
@@ -1191,6 +1294,10 @@ function AppShell({ isLoaded, initialBranding = {} }) {
         filteredRolePermissionSubItems.forEach((sub) => {
           items.push({ label: sub.label, target: sub.target, section: 'Roles & Permissions', icon: Users })
         })
+      } else if (item.target === 'Settings' && filteredSettingsSubItems.length > 0) {
+        filteredSettingsSubItems.forEach((sub) => {
+          items.push({ label: sub.label, target: sub.target, section: 'Settings', icon: SettingsIcon })
+        })
       } else {
         items.push({ label: item.label, target: item.target, section: 'Management', icon: item.icon })
       }
@@ -1204,6 +1311,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
     filteredAttendanceSubItems,
     manageSidebarItems,
     filteredRolePermissionSubItems,
+    filteredSettingsSubItems,
   ])
 
   const filteredSearchPages = useMemo(() => {
@@ -1233,7 +1341,13 @@ function AppShell({ isLoaded, initialBranding = {} }) {
     Notifications: <NotificationsPage {...props} />,
     Profile: <ProfilePage {...props} />,
     'Website Branding': <BrandingPage {...props} />,
-    Settings: <SecurityPage user={user} refresh={() => loadRealData(user)} />,
+    Settings: <SecurityPage user={user} refresh={() => loadRealData(user)} activeSection="general" />,
+    ...Object.fromEntries(
+      settingsSubItems.map((item) => [
+        item.target,
+        <SecurityPage key={item.section} user={user} refresh={() => loadRealData(user)} activeSection={item.section} />,
+      ]),
+    ),
     'Help & Support': <SecurityPage user={user} refresh={() => loadRealData(user)} />,
     'Attendance History': <AttendanceHistoryPage {...props} viewMode="all" initialTab="daily" />,
     'Admin Attendance Reports': <AttendanceHistoryPage {...props} viewMode="all" initialTab="analytics" />,
@@ -1274,6 +1388,24 @@ function AppShell({ isLoaded, initialBranding = {} }) {
     return <CertificateVerifyPage token={verifyCertToken} />
   }
 
+  const resetToken = typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('reset_token')
+    : null
+  if (resetToken) {
+    const resetEmail = new URLSearchParams(window.location.search).get('email') || ''
+    return (
+      <ResetPasswordPage
+        token={resetToken}
+        initialEmail={resetEmail}
+        dark={dark}
+        onBackToLogin={() => {
+          window.history.replaceState({}, '', window.location.pathname)
+          window.location.reload()
+        }}
+      />
+    )
+  }
+
   if (authLoading) return <LoadingScreen />
   if (!user) {
     return (
@@ -1291,7 +1423,11 @@ function AppShell({ isLoaded, initialBranding = {} }) {
   const employee = user.employee
   const displayName = userDisplayName(user)
   const roleName = employee?.position?.name || user.role?.name || 'Employee'
-  const pageTitle = active === 'Outdoor Sales' ? 'Outdoor Sales Tracking' : active
+  const pageTitle = active === 'Outdoor Sales'
+    ? 'Outdoor Sales Tracking'
+    : active === 'Attendance History'
+      ? 'Attendance Records'
+      : active
   const unreadCount = data.notifications.filter((item) => !item.read_at).length
   const dashboardNavItem = mainSidebarItems.find((item) => item.target === 'Dashboard')
   const fieldNavItems = [
@@ -1310,18 +1446,19 @@ function AppShell({ isLoaded, initialBranding = {} }) {
   const companyName = data.appSettings?.company_name || 'SalesTrack'
   const companyLogoUrl = data.appSettings?.company_logo_url || ''
   const isDesktopCollapsed = sidebarCollapsed && !sidebarOpen
+  const hideChrome = barsHidden && !userMenuOpen && !languageMenuOpen && !sidebarOpen
 
   return (
     <div className={clsx(dark && 'dark')}>
       <div className="min-h-screen bg-[#f7f9fc] text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
         <aside className={clsx(
-          'fixed inset-y-0 left-0 z-40 flex flex-col overflow-hidden border-r border-white/8 bg-[#071927] text-white shadow-2xl transition-all duration-300',
-          sidebarOpen ? 'w-64 translate-x-0' : '-translate-x-full lg:translate-x-0',
-          sidebarCollapsed ? 'lg:w-20' : 'lg:w-64',
+          'fixed inset-y-0 left-0 z-40 flex flex-col overflow-hidden border-r border-slate-800/80 bg-[#0b1521] text-white shadow-xl transition-all duration-300',
+          sidebarOpen ? 'w-72 translate-x-0' : '-translate-x-full lg:translate-x-0',
+          sidebarCollapsed ? 'lg:w-20' : 'lg:w-72',
         )}>
           {/* Brand Header */}
           <div className={clsx(
-            'flex shrink-0 items-center border-b border-white/8 bg-[#071927] transition-all duration-300',
+            'flex shrink-0 items-center border-b border-slate-800/80 bg-[#0b1521] transition-all duration-300',
             isDesktopCollapsed ? 'justify-center px-3 py-4' : 'justify-between px-5 py-4',
           )}>
             <div className="flex min-w-0 items-center gap-3">
@@ -1358,7 +1495,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
           <nav className={clsx('sidebar-scroll flex-1 space-y-1 overflow-y-auto overflow-x-hidden py-4', isDesktopCollapsed ? 'px-2.5' : 'px-3.5')}>
             {/* 1. OVERVIEW & ATTENDANCE */}
             {!isDesktopCollapsed && (
-              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400/75">
+              <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400/75">
                 {translate(language, 'Overview')}
               </p>
             )}
@@ -1431,7 +1568,26 @@ function AppShell({ isLoaded, initialBranding = {} }) {
               </SidebarAccordion>
             ) : null}
 
-            {filteredPermissionMgmtSubItems.length > 0 && (
+            {filteredPermissionMgmtSubItems.length === 1 ? (
+              <SidebarButton
+                item={{
+                  label: filteredPermissionMgmtSubItems[0].label,
+                  target: filteredPermissionMgmtSubItems[0].target,
+                  icon: FileCheck2,
+                }}
+                active={
+                  filteredPermissionMgmtSubItems[0].activeTargets.includes(active)
+                    ? filteredPermissionMgmtSubItems[0].target
+                    : active
+                }
+                collapsed={isDesktopCollapsed}
+                language={language}
+                onClick={() => {
+                  setActive(filteredPermissionMgmtSubItems[0].target)
+                  setSidebarOpen(false)
+                }}
+              />
+            ) : filteredPermissionMgmtSubItems.length > 1 ? (
               <SidebarAccordion
                 label={translate(language, 'Permission Management')}
                 icon={FileCheck2}
@@ -1461,9 +1617,28 @@ function AppShell({ isLoaded, initialBranding = {} }) {
                   />
                 ))}
               </SidebarAccordion>
-            )}
+            ) : null}
 
-            {filteredReportSubItems.length > 0 && (
+            {filteredReportSubItems.length === 1 ? (
+              <SidebarButton
+                item={{
+                  label: filteredReportSubItems[0].label,
+                  target: filteredReportSubItems[0].target,
+                  icon: FileText,
+                }}
+                active={
+                  filteredReportSubItems[0].activeTargets.includes(active)
+                    ? filteredReportSubItems[0].target
+                    : active
+                }
+                collapsed={isDesktopCollapsed}
+                language={language}
+                onClick={() => {
+                  setActive(filteredReportSubItems[0].target)
+                  setSidebarOpen(false)
+                }}
+              />
+            ) : filteredReportSubItems.length > 1 ? (
               <SidebarAccordion
                 label={translate(language, 'Reports')}
                 icon={FileText}
@@ -1493,9 +1668,28 @@ function AppShell({ isLoaded, initialBranding = {} }) {
                   />
                 ))}
               </SidebarAccordion>
-            )}
+            ) : null}
 
-            {filteredCertificateSubItems.length > 0 && (
+            {filteredCertificateSubItems.length === 1 ? (
+              <SidebarButton
+                item={{
+                  label: filteredCertificateSubItems[0].label,
+                  target: filteredCertificateSubItems[0].target,
+                  icon: Award,
+                }}
+                active={
+                  filteredCertificateSubItems[0].activeTargets.includes(active)
+                    ? filteredCertificateSubItems[0].target
+                    : active
+                }
+                collapsed={isDesktopCollapsed}
+                language={language}
+                onClick={() => {
+                  setActive(filteredCertificateSubItems[0].target)
+                  setSidebarOpen(false)
+                }}
+              />
+            ) : filteredCertificateSubItems.length > 1 ? (
               <SidebarAccordion
                 label={translate(language, 'Certificates & Recognition')}
                 icon={Award}
@@ -1525,14 +1719,14 @@ function AppShell({ isLoaded, initialBranding = {} }) {
                   />
                 ))}
               </SidebarAccordion>
-            )}
+            ) : null}
 
             {/* 2. FIELD & SALES */}
             {fieldNavItems.length > 0 && (
               <div className="pt-3">
                 <div className="mb-2.5 border-t border-white/8" />
                 {!isDesktopCollapsed && (
-                  <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400/75">
+                  <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400/75">
                     {translate(language, 'Field & Sales')}
                   </p>
                 )}
@@ -1560,7 +1754,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
               <div className="pt-3">
                 <div className="mb-2.5 border-t border-white/8" />
                 {!isDesktopCollapsed && (
-                  <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400/75">
+                  <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400/75">
                     {translate(language, 'Organization')}
                   </p>
                 )}
@@ -1587,13 +1781,33 @@ function AppShell({ isLoaded, initialBranding = {} }) {
               <div className="pt-3">
                 <div className="mb-2.5 border-t border-white/8" />
                 {!isDesktopCollapsed && (
-                  <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400/75">
+                  <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400/75">
                     {translate(language, 'System & Account')}
                   </p>
                 )}
                 <div className="space-y-1">
                   {systemNavItems.map((item) => (
-                    item.target === 'Roles & Permissions' && filteredRolePermissionSubItems.length > 0 ? (
+                    item.target === 'Roles & Permissions' && filteredRolePermissionSubItems.length === 1 ? (
+                      <SidebarButton
+                        key={item.target}
+                        item={{
+                          label: filteredRolePermissionSubItems[0].label,
+                          target: filteredRolePermissionSubItems[0].target,
+                          icon: ShieldCheck,
+                        }}
+                        active={
+                          filteredRolePermissionSubItems[0].activeTargets.includes(active)
+                            ? filteredRolePermissionSubItems[0].target
+                            : active
+                        }
+                        collapsed={isDesktopCollapsed}
+                        language={language}
+                        onClick={() => {
+                          setActive(filteredRolePermissionSubItems[0].target)
+                          setSidebarOpen(false)
+                        }}
+                      />
+                    ) : item.target === 'Roles & Permissions' && filteredRolePermissionSubItems.length > 1 ? (
                       <SidebarAccordion
                         key={item.target}
                         label={translate(language, 'Roles & Permissions')}
@@ -1619,6 +1833,53 @@ function AppShell({ isLoaded, initialBranding = {} }) {
                             onClick={() => {
                               setActive(subItem.target)
                               setRolesOpen(true)
+                              setSidebarOpen(false)
+                            }}
+                          />
+                        ))}
+                      </SidebarAccordion>
+                    ) : item.target === 'Settings' && filteredSettingsSubItems.length === 1 ? (
+                      <SidebarButton
+                        key={item.target}
+                        item={{
+                          label: filteredSettingsSubItems[0].label,
+                          target: filteredSettingsSubItems[0].target,
+                          icon: SettingsIcon,
+                        }}
+                        active={active === filteredSettingsSubItems[0].target ? filteredSettingsSubItems[0].target : active}
+                        collapsed={isDesktopCollapsed}
+                        language={language}
+                        onClick={() => {
+                          setActive(filteredSettingsSubItems[0].target)
+                          setSidebarOpen(false)
+                        }}
+                      />
+                    ) : item.target === 'Settings' && filteredSettingsSubItems.length > 1 ? (
+                      <SidebarAccordion
+                        key={item.target}
+                        label={translate(language, 'Settings')}
+                        icon={SettingsIcon}
+                        isOpen={isSettingsExpanded}
+                        isActiveGroup={isSettingsGroupActive}
+                        collapsed={isDesktopCollapsed}
+                        onToggle={() => {
+                          if (isDesktopCollapsed) {
+                            setSidebarCollapsed(false)
+                            setSettingsOpen(true)
+                          } else {
+                            setSettingsOpen((v) => !v)
+                          }
+                        }}
+                      >
+                        {filteredSettingsSubItems.map((subItem) => (
+                          <SidebarGroupItem
+                            key={subItem.target}
+                            label={subItem.label}
+                            language={language}
+                            isActive={active === subItem.target || (active === 'Settings' && subItem.section === 'general')}
+                            onClick={() => {
+                              setActive(subItem.target)
+                              setSettingsOpen(true)
                               setSidebarOpen(false)
                             }}
                           />
@@ -1688,8 +1949,37 @@ function AppShell({ isLoaded, initialBranding = {} }) {
           />
         )}
 
-        <main className={clsx('transition-all duration-300', sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64')}>
-          <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 px-4 py-3 shadow-xs backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/85 sm:px-6">
+        <main className={clsx('transition-all duration-300', sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-72')}>
+          <div
+            className="flex items-center justify-center overflow-hidden transition-[height] duration-150"
+            style={{ height: pullRefreshing ? 52 : pullDistance }}
+          >
+            {(pullDistance > 6 || pullRefreshing) && (
+              <div className="inline-flex items-center gap-2.5">
+                <span className={clsx(
+                  'grid h-8 w-8 place-items-center rounded-full border shadow-2xs transition-colors',
+                  pullRefreshing || pullDistance >= 45
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-600 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400'
+                    : 'border-slate-200 bg-white text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400',
+                )}>
+                  <RefreshCw
+                    size={15}
+                    className={clsx(pullRefreshing && 'animate-spin')}
+                    style={!pullRefreshing ? { transform: `rotate(${Math.round(pullDistance * 5)}deg)` } : undefined}
+                  />
+                </span>
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  {pullRefreshing ? 'Refreshing…' : pullDistance >= 45 ? 'Release to refresh' : 'Pull to refresh'}
+                </span>
+              </div>
+            )}
+          </div>
+          <header
+            className={clsx(
+              'sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 px-4 py-2 shadow-xs backdrop-blur-md transition-transform duration-300 ease-out dark:border-slate-800/80 dark:bg-slate-950/85 sm:px-5',
+              hideChrome && '-translate-y-full pointer-events-none lg:translate-y-0 lg:pointer-events-auto',
+            )}
+          >
             <div className="flex items-center justify-between gap-4">
               {/* Left: Sidebar Toggle + Breadcrumb & Page Title */}
               <div className="flex min-w-0 items-center gap-3">
@@ -1708,7 +1998,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
                   <Menu size={18} />
                 </button>
                 <div className="min-w-0">
-                  <h2 className="truncate text-base font-extrabold tracking-tight text-slate-950 dark:text-white sm:text-lg">
+                  <h2 className="break-words text-base font-extrabold leading-snug tracking-tight text-slate-950 dark:text-white sm:text-lg">
                     {translate(language, pageTitle)}
                   </h2>
                 </div>
@@ -1810,7 +2100,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
                   >
                     <Bell size={17} />
                     {unreadCount > 0 && (
-                      <span className="absolute -right-1 -top-1 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-slate-950">
+                      <span className="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-white dark:ring-slate-950">
                         {unreadCount > 99 ? '99+' : unreadCount}
                       </span>
                     )}
@@ -1955,7 +2245,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
 
           {quickSearchOpen && (
             <div
-              className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/50 p-4 pt-20 backdrop-blur-xs"
+              className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/50 px-3 pt-3 backdrop-blur-xs sm:p-4 sm:pt-16"
               onClick={() => setQuickSearchOpen(false)}
             >
               <div
@@ -1980,7 +2270,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
                     ESC
                   </button>
                 </div>
-                <div className="max-h-80 overflow-y-auto p-2">
+                <div className="max-h-[42dvh] overflow-y-auto p-2 sm:max-h-80">
                   {filteredSearchPages.length === 0 ? (
                     <p className="py-8 text-center text-sm text-slate-400">
                       {translate(language, 'No matching pages found.')}
@@ -2027,8 +2317,16 @@ function AppShell({ isLoaded, initialBranding = {} }) {
             </div>
           )}
 
-          <section className="space-y-4 px-2.5 py-3 pb-28 sm:space-y-6 sm:p-8 lg:pb-8">
+          <section className="space-y-4 px-2.5 py-3 pb-28 sm:space-y-6 sm:p-8 lg:pb-6">
             {pages[active]}
+            <footer className="flex flex-col items-center justify-between gap-1 border-t border-slate-200/70 pt-4 text-center text-xs text-slate-400 dark:border-slate-800/80 dark:text-slate-500 sm:flex-row sm:text-left">
+              <span>
+                © {new Date().getFullYear()} NEXORA Digital Technology. {language === 'km' ? 'រក្សាសិទ្ធិគ្រប់យ៉ាង។' : 'All rights reserved.'}
+              </span>
+              <span className="font-medium text-slate-500 dark:text-slate-400">
+                {language === 'km' ? 'កំណែ 1.0.0' : 'Version 1.0.0'}
+              </span>
+            </footer>
           </section>
           <MobileNav
             active={active}
@@ -2037,6 +2335,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
             onAttendanceAction={openAttendanceAction}
             todayAttendance={data.todayAttendance}
             refreshTodayAttendance={refreshTodayAttendance}
+            hidden={hideChrome}
           />
         </main>
       </div>
@@ -2187,32 +2486,32 @@ function SidebarButton({ item, active, collapsed = false, language = 'en', unrea
       onClick={onClick}
       title={collapsed ? labelText : undefined}
       className={clsx(
-        'group relative flex w-full items-center rounded-xl text-left text-[13.5px] font-semibold transition-all duration-150',
-        collapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2',
+        'group relative flex w-full items-center rounded-xl text-left text-sm font-semibold transition-all duration-150',
+        collapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2.5 px-3.5 py-2.5',
         isActive
-          ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-md shadow-emerald-950/35'
-          : 'text-slate-300/90 hover:bg-white/[0.07] hover:text-white',
+          ? 'bg-emerald-600 text-white'
+          : 'text-slate-300 hover:bg-white/5 hover:text-white',
       )}
     >
       <span className={clsx('flex min-w-0 items-center', collapsed ? 'justify-center' : 'gap-3')}>
         <item.icon
-          size={18}
+          size={19}
           className={clsx(
             'shrink-0 transition-colors',
             isActive ? 'text-white' : 'text-slate-400 group-hover:text-white',
           )}
         />
-        {!collapsed && <span className="truncate">{labelText}</span>}
+        {!collapsed && <span className="text-left leading-snug">{labelText}</span>}
       </span>
       {!collapsed && item.label === 'Notifications' && unreadCount > 0 ? (
         <span className={clsx(
-          'grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[11px] font-bold',
-          isActive ? 'bg-white text-emerald-700' : 'bg-emerald-500 text-white',
+          'grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[11px] font-bold leading-none',
+          isActive ? 'bg-white text-red-600' : 'bg-red-600 text-white',
         )}>
-          {unreadCount}
+          {unreadCount > 99 ? '99+' : unreadCount}
         </span>
       ) : collapsed && item.label === 'Notifications' && unreadCount > 0 ? (
-        <span className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-[#071927]" />
+        <span className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-[#0b1521]" />
       ) : !collapsed && withChevron ? (
         <ChevronDown size={15} className="shrink-0 text-slate-400" />
       ) : null}
@@ -2227,38 +2526,38 @@ function SidebarAccordion({ label, icon: Icon, isOpen, isActiveGroup = false, co
         onClick={onToggle}
         title={collapsed ? label : undefined}
         className={clsx(
-          'group flex w-full items-center rounded-xl text-left text-[13.5px] font-semibold transition-all duration-150',
-          collapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2',
+          'group flex w-full items-center rounded-xl text-left text-sm font-semibold transition-all duration-150',
+          collapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2.5 px-3.5 py-2.5',
           isActiveGroup
-            ? 'bg-gradient-to-r from-emerald-500/20 to-teal-500/10 text-emerald-300 ring-1 ring-emerald-400/25'
+            ? 'bg-white/10 text-white'
             : isOpen
-              ? 'bg-white/[0.06] text-white'
-              : 'text-slate-300/90 hover:bg-white/[0.07] hover:text-white',
+              ? 'bg-white/5 text-white'
+              : 'text-slate-300 hover:bg-white/5 hover:text-white',
         )}
       >
         <span className={clsx('flex min-w-0 items-center', collapsed ? 'justify-center' : 'gap-3')}>
           <Icon
-            size={18}
+            size={19}
             className={clsx(
               'shrink-0 transition-colors',
-              isActiveGroup ? 'text-emerald-400' : isOpen ? 'text-emerald-300' : 'text-slate-400 group-hover:text-white',
+              isActiveGroup ? 'text-emerald-400' : isOpen ? 'text-slate-200' : 'text-slate-400 group-hover:text-white',
             )}
           />
-          {!collapsed && <span className="truncate">{label}</span>}
+          {!collapsed && <span className="text-left leading-snug">{label}</span>}
         </span>
         {!collapsed && (
           <ChevronDown
             size={15}
             className={clsx(
               'shrink-0 transition-transform duration-200',
-              isActiveGroup ? 'text-emerald-300' : 'text-slate-400',
+              isActiveGroup ? 'text-slate-200' : 'text-slate-400',
               isOpen && 'rotate-180',
             )}
           />
         )}
       </button>
       {isOpen && !collapsed && (
-        <div className="ml-3.5 mt-1.5 space-y-1 rounded-xl border border-white/[0.06] bg-white/[0.03] p-1.5">
+        <div className="ml-4 mt-1 space-y-0.5 border-l border-slate-800 pl-3">
           {children}
         </div>
       )}
@@ -2271,19 +2570,17 @@ function SidebarGroupItem({ label, language = 'en', isActive, onClick }) {
     <button
       onClick={onClick}
       className={clsx(
-        'group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-semibold transition-all duration-150',
+        'group flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[13.5px] font-medium transition-colors duration-150',
         isActive
-          ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-sm shadow-emerald-950/30'
-          : 'text-slate-300/80 hover:bg-white/[0.06] hover:text-white',
+          ? 'bg-emerald-600 font-semibold text-white'
+          : 'text-slate-400 hover:bg-white/5 hover:text-white',
       )}
     >
       <span className={clsx(
-        'h-1.5 w-1.5 shrink-0 rounded-full transition-all',
-        isActive
-          ? 'scale-125 bg-white shadow-[0_0_6px_rgba(255,255,255,0.9)]'
-          : 'bg-slate-500 group-hover:bg-emerald-400',
+        'h-1.5 w-1.5 shrink-0 rounded-full transition-colors',
+        isActive ? 'bg-white' : 'bg-slate-600 group-hover:bg-slate-400',
       )} />
-      <span className="truncate">{translate(language, label)}</span>
+      <span className="text-left leading-snug">{translate(language, label)}</span>
     </button>
   )
 }

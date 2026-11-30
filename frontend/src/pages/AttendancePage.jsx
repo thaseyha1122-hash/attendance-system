@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle, BriefcaseBusiness, CalendarCheck, CheckCircle2, ChevronRight, Clock,
   LocateFixed, MapPinned, X,
@@ -224,7 +224,7 @@ export default function AttendancePage({ appData, onAttendanceAction, openPermis
             ? <EmptyState text="No attendance records found." />
             : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {attendanceRows.slice(0, 15).map((item) => (
+                {attendanceRows.map((item) => (
                   <button
                     key={item.id}
                     type="button"

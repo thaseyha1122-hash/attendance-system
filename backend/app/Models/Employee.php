@@ -10,7 +10,7 @@ class Employee extends Model
     protected $appends = ['photo_url', 'full_name'];
 
     protected $fillable = [
-        'department_id', 'position_id', 'branch_id', 'employee_code', 'first_name', 'last_name',
+        'department_id', 'position_id', 'branch_id', 'manager_id', 'employee_code', 'first_name', 'last_name',
         'phone', 'telegram_chat_id', 'address', 'photo_path', 'hire_date', 'employment_type', 'status', 'face_template_status',
         'require_face_verification', 'require_gps', 'require_ip_restriction',
     ];
@@ -38,6 +38,8 @@ class Employee extends Model
     public function department() { return $this->belongsTo(Department::class); }
     public function position() { return $this->belongsTo(Position::class); }
     public function branch() { return $this->belongsTo(Branch::class); }
+    public function manager() { return $this->belongsTo(Employee::class, 'manager_id'); }
+    public function teamMembers() { return $this->hasMany(Employee::class, 'manager_id'); }
     public function user() { return $this->hasOne(User::class); }
     public function attendances() { return $this->hasMany(Attendance::class); }
     public function visits() { return $this->hasMany(CustomerVisit::class); }

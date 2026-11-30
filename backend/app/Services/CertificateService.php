@@ -6,6 +6,8 @@ use App\Models\CertificateAuditLog;
 use App\Models\Employee;
 use App\Models\IssuedCertificate;
 use App\Models\SystemSetting;
+use Endroid\QrCode\Color\Color;
+use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\SvgWriter;
 use Illuminate\Support\Str;
@@ -137,7 +139,13 @@ class CertificateService
 
     public function qrSvgDataUri(string $url): string
     {
-        $qrCode = new QrCode(data: $url, size: 140, margin: 4);
+        $qrCode = new QrCode(
+            data: $url,
+            errorCorrectionLevel: ErrorCorrectionLevel::Medium,
+            size: 180,
+            margin: 6,
+            foregroundColor: new Color(15, 23, 42),
+        );
         $writer = new SvgWriter();
         $result = $writer->write($qrCode);
 

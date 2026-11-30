@@ -16,7 +16,6 @@ import {
   Trash2,
   Users,
   X,
-  Zap,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { api } from '../../services/api'
@@ -233,50 +232,186 @@ export default function LateRulesSettings() {
   }
 
   return (
-    <div className="space-y-6 pb-28 lg:pb-8">
+    <div className="space-y-5 pb-20 lg:pb-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-950 dark:text-white">Late Rules</h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Grace period and late arrival automation.
+          <h2 className="text-xl font-extrabold tracking-tight text-slate-950 dark:text-white">Late Deduction Rules</h2>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            Configure grace periods, late minute tiers, payroll deductions, and notifications.
           </p>
         </div>
         <button
           type="button"
           onClick={saveAll}
           disabled={saving}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 text-sm font-bold text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-700 hover:shadow-emerald-600/30 disabled:opacity-60"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-60"
         >
-          <Save size={17} />
+          <Save size={15} />
           {saving ? 'Saving…' : 'Save Late Rules'}
         </button>
       </div>
 
       {notice.text && (
         <div className={clsx(
-          'flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold',
+          'flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-bold',
           notice.ok
             ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200'
             : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200',
         )}>
-          {notice.ok ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
+          {notice.ok ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
           {notice.text}
         </div>
       )}
 
-      {/* Summary cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* KPI Summary Row */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard icon={Clock} color="emerald" label="Work Start Time" value={stats.work_start_time || preview.workStart} />
         <SummaryCard icon={Timer} color="amber" label="Grace Period" value={`${stats.grace_minutes ?? settings.grace_minutes} min`} />
         <SummaryCard icon={AlertTriangle} color="rose" label="Late After" value={stats.late_after || preview.lateAfter} />
         <SummaryCard icon={Users} color="violet" label="Employees Late Today" value={String(stats.employees_late_today ?? 0)} />
       </div>
 
-      {/* 2×2 grid matching mockup */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* 1. Late Rule Settings — top left */}
-        <SectionCard number={1} title="Late Rule Settings" icon={Settings2}>
+      {/* Full-width Deduction Rules Table */}
+      <SectionCard
+        title="Deduction Rules"
+        subtitle="Matched in order based on late minutes after the grace period."
+        icon={ListOrdered}
+        action={(
+          <button
+            type="button"
+            onClick={() => setRuleModal({ mode: 'add', form: { ...EMPTY_RULE }, schedules: workSchedules })}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700"
+          >
+            <Plus size={14} />
+            Add Rule
+          </button>
+        )}
+      >
+        <div className="hidden overflow-x-auto rounded-xl border border-slate-200/90 dark:border-slate-800 md:block">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-100 bg-slate-50/90 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950/60">
+                {['#', 'Rule & Schedule', 'Late Range', 'Deduction', 'Status', 'Action'].map((h) => (
+                  <th key={h} className="whitespace-nowrap px-4 py-3">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
+              {deductionRules.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-400">
+                    No late deduction rules yet. Click <strong>Add Rule</strong> to create one.
+                  </td>
+                </tr>
+              ) : deductionRules.map((row, i) => (
+                <tr key={row.id} className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                  <td className="px-4 py-3.5 text-xs font-bold text-slate-400">{i + 1}</td>
+                  <td className="px-4 py-3.5">
+                    <p className="font-semibold text-slate-900 dark:text-white">{row.rule_name || `Rule #${i + 1}`}</p>
+                    <div className="mt-1">
+                      <ScheduleBadge schedules={row.schedules} />
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3.5 font-semibold text-slate-800 dark:text-slate-100">
+                    {formatRange(row.from_minutes, row.to_minutes)}
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <TypeBadge type={row.deduction_type} />
+                      {['fixed', 'percentage'].includes(row.deduction_type) && (
+                        <span className="text-xs font-bold tabular-nums text-slate-700 dark:text-slate-200">
+                          {deductionLabel(row.deduction_type, row.deduction_amount)}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3.5"><StatusBadge active={row.status} /></td>
+                  <td className="px-4 py-3.5">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setRuleModal({
+                          mode: 'edit',
+                          id: row.id,
+                          form: { ...row, deduction_amount: row.deduction_amount ?? '', schedule_ids: (row.schedules || []).map((s) => s.id) },
+                        })}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 hover:underline dark:text-emerald-400"
+                      >
+                        <Pencil size={13} />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeRule(row)}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-rose-600 hover:underline dark:text-rose-400"
+                      >
+                        <Trash2 size={13} />
+                        Delete
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Mobile Cards */}
+        <div className="space-y-2.5 md:hidden">
+          {deductionRules.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400 dark:border-slate-800">
+              No late deduction rules yet.
+            </p>
+          ) : deductionRules.map((row, i) => (
+            <div key={row.id} className="rounded-xl border border-slate-200/90 bg-slate-50/50 p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">
+                    #{i + 1} · {formatRange(row.from_minutes, row.to_minutes)}
+                  </p>
+                  <div className="mt-1"><ScheduleBadge schedules={row.schedules} /></div>
+                </div>
+                <StatusBadge active={row.status} />
+              </div>
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <TypeBadge type={row.deduction_type} />
+                  {['fixed', 'percentage'].includes(row.deduction_type) && (
+                    <span className="text-xs font-bold tabular-nums text-slate-700 dark:text-slate-200">
+                      {deductionLabel(row.deduction_type, row.deduction_amount)}
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    className="text-xs font-bold text-emerald-600 dark:text-emerald-400"
+                    onClick={() => setRuleModal({
+                      mode: 'edit',
+                      id: row.id,
+                      form: { ...row, deduction_amount: row.deduction_amount ?? '', schedule_ids: (row.schedules || []).map((s) => s.id) },
+                    })}
+                  >
+                    Edit
+                  </button>
+                  <button type="button" className="text-xs font-bold text-rose-600 dark:text-rose-400" onClick={() => removeRule(row)}>
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </SectionCard>
+
+      {/* Bottom 2-Column Grid: Grace & Automation | Live Calculation Preview */}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <SectionCard
+          title="Grace Period & Automation"
+          subtitle="Default work start, grace minutes, and automated actions."
+          icon={Settings2}
+        >
           <div className="grid gap-4 sm:grid-cols-2">
             <TimeField
               label="Work Start Time"
@@ -284,7 +419,7 @@ export default function LateRulesSettings() {
               onChange={(v) => set('work_start_time', v)}
             />
             <label className="block">
-              <span className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">Grace Period (minutes)</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">Grace Period (minutes)</span>
               <input
                 type="number"
                 min={0}
@@ -295,101 +430,27 @@ export default function LateRulesSettings() {
               />
             </label>
           </div>
-          <div className="space-y-3 pt-1">
-            <Toggle
-              label="Auto Mark Late After Grace Period"
-              description="Employees will be marked as late after grace period."
-              checked={settings.auto_mark_late}
-              onChange={(v) => set('auto_mark_late', v)}
-            />
-            <Toggle
-              label="Notify Admin When Late"
-              description="Send notification to admin when employee is late."
-              checked={settings.notify_admin}
-              onChange={(v) => set('notify_admin', v)}
-            />
-          </div>
-        </SectionCard>
 
-        {/* 2. Late Rules table — top right */}
-        <SectionCard
-          number={2}
-          title="Late Rules"
-          icon={ListOrdered}
-          action={(
-            <button
-              type="button"
-              onClick={() => setRuleModal({ mode: 'add', form: { ...EMPTY_RULE }, schedules: workSchedules })}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
-            >
-              <Plus size={15} />
-              Add Rule
-            </button>
-          )}
-        >
-          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 md:block">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-100 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950/60">
-                  {['#', 'Schedule', 'Late Minutes Range', 'Deduction Type', 'Deduction Amount', 'Status', 'Action'].map((h) => (
-                    <th key={h} className="whitespace-nowrap px-4 py-3">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
-                {deductionRules.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-sm text-slate-400">No rules yet. Click Add Rule.</td>
-                  </tr>
-                ) : deductionRules.map((row, i) => (
-                  <tr key={row.id} className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                    <td className="px-4 py-4 font-medium text-slate-400">{i + 1}</td>
-                    <td className="px-4 py-4">
-                      <ScheduleBadge schedules={row.schedules} />
-                    </td>
-                    <td className="px-4 py-4 font-semibold text-slate-800 dark:text-slate-100">{formatRange(row.from_minutes, row.to_minutes)}</td>
-                    <td className="px-4 py-4"><TypeBadge type={row.deduction_type} /></td>
-                    <td className="px-4 py-4 font-semibold tabular-nums text-slate-700 dark:text-slate-200">{deductionLabel(row.deduction_type, row.deduction_amount)}</td>
-                    <td className="px-4 py-4"><StatusBadge active={row.status} /></td>
-                    <td className="px-4 py-4">
-                      <div className="flex items-center gap-4">
-                        <button type="button" onClick={() => setRuleModal({ mode: 'edit', id: row.id, form: { ...row, deduction_amount: row.deduction_amount ?? '', schedule_ids: (row.schedules || []).map((s) => s.id) } })} className="text-sm font-bold text-emerald-600 hover:underline dark:text-emerald-400">Edit</button>
-                        <button type="button" onClick={() => removeRule(row)} className="text-sm font-bold text-rose-600 hover:underline dark:text-rose-400">Delete</button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="space-y-3 md:hidden">
-            {deductionRules.map((row, i) => (
-              <div key={row.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="font-bold text-slate-900 dark:text-white">#{i + 1} {formatRange(row.from_minutes, row.to_minutes)}</p>
-                    <ScheduleBadge schedules={row.schedules} />
-                  </div>
-                  <TypeBadge type={row.deduction_type} />
-                </div>
-                <p className="mt-2 text-sm font-semibold">{deductionLabel(row.deduction_type, row.deduction_amount)}</p>
-                <div className="mt-3 flex gap-3">
-                  <button type="button" className="text-xs font-bold text-emerald-600" onClick={() => setRuleModal({ mode: 'edit', id: row.id, form: { ...row, deduction_amount: row.deduction_amount ?? '', schedule_ids: (row.schedules || []).map((s) => s.id) } })}>Edit</button>
-                  <button type="button" className="text-xs font-bold text-rose-600" onClick={() => removeRule(row)}>Delete</button>
-                </div>
-              </div>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {AUTOMATION_TOGGLES.map(({ key, label, desc }) => (
+              <Toggle
+                key={key}
+                label={label}
+                description={desc}
+                checked={settings[key]}
+                onChange={(v) => set(key, v)}
+              />
             ))}
           </div>
-
-          <InfoBar variant="emerald">Rules are applied based on total late minutes after grace period.</InfoBar>
         </SectionCard>
 
-        {/* 3. Calculation Preview — bottom left */}
-        <SectionCard number={3} title="Calculation Preview" icon={Calculator}>
-          {/* Schedule selector */}
+        <SectionCard
+          title="Calculation Preview"
+          subtitle="Test how a check-in time maps to a deduction rule."
+          icon={Calculator}
+        >
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-slate-500">Preview as Schedule</span>
+            <span className="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">Preview as Schedule</span>
             <select
               className={inputCls}
               value={previewScheduleId ?? ''}
@@ -402,66 +463,48 @@ export default function LateRulesSettings() {
             </select>
           </label>
 
-          <div className="grid gap-3 rounded-xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/40 sm:grid-cols-3">
+          <div className="grid gap-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/40 sm:grid-cols-3">
             <PreviewStat label={`Work Start (${preview.scheduleName})`} value={preview.workStart} />
             <PreviewStat label="Grace Period" value={`${preview.grace} min`} />
             <label className="block">
               <span className="text-xs font-semibold text-slate-500">Employee Check In</span>
               <input
                 type="time"
-                className={clsx(inputCls, 'mt-1')}
+                className={clsx(inputCls, 'mt-1 h-9')}
                 value={settings.preview_check_in?.slice(0, 5) || '08:35'}
                 onChange={(e) => set('preview_check_in', e.target.value)}
               />
             </label>
           </div>
 
-          <div className="flex flex-col items-stretch gap-2 rounded-xl border border-emerald-100 bg-gradient-to-r from-emerald-50/80 via-white to-emerald-50/80 p-4 dark:border-emerald-900/40 dark:from-emerald-950/20 dark:via-slate-900 dark:to-emerald-950/20 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col items-stretch gap-2 rounded-xl border border-emerald-200/70 bg-gradient-to-r from-emerald-50/80 via-white to-emerald-50/80 p-4 dark:border-emerald-900/40 dark:from-emerald-950/20 dark:via-slate-900 dark:to-emerald-950/20 sm:flex-row sm:items-center sm:justify-between">
             <FlowStep label="Late Minutes" value={`${preview.lateMinutes} min`} accent />
-            <ChevronRight className="hidden shrink-0 text-emerald-400 sm:block" size={20} />
-            <ArrowRight className="shrink-0 text-emerald-400 sm:hidden" size={18} />
+            <ChevronRight className="hidden shrink-0 text-emerald-400 sm:block" size={18} />
+            <ArrowRight className="mx-auto shrink-0 text-emerald-400 sm:hidden" size={16} />
             <FlowStep label="Applied Rule" value={preview.range} />
-            <ChevronRight className="hidden shrink-0 text-emerald-400 sm:block" size={20} />
-            <ArrowRight className="shrink-0 text-emerald-400 sm:hidden" size={18} />
-            <FlowStep label="Deduction" value={preview.deduction} highlight />
+            <ChevronRight className="hidden shrink-0 text-emerald-400 sm:block" size={18} />
+            <ArrowRight className="mx-auto shrink-0 text-emerald-400 sm:hidden" size={16} />
+            <FlowStep label="Deduction" value={preview.deduction} />
           </div>
 
-          <InfoBar variant="sky">This is a preview. Actual deduction may vary based on rules.</InfoBar>
-        </SectionCard>
-
-        {/* 4. Automation Settings — bottom right */}
-        <SectionCard number={4} title="Automation Settings" icon={Zap}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {AUTOMATION_TOGGLES.map(({ key, label, desc }) => (
-              <Toggle
-                key={key}
-                label={label}
-                description={desc}
-                checked={settings[key]}
-                onChange={(v) => set(key, v)}
-              />
-            ))}
+          <div className="mt-auto flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/25 dark:text-amber-100">
+            <Lightbulb className="mt-0.5 shrink-0 text-amber-500" size={15} />
+            <p>
+              <span className="font-bold">Formula:</span>{' '}
+              Late minutes = (Check In Time − Work Start Time) − Grace Period
+            </p>
           </div>
         </SectionCard>
-      </div>
-
-      {/* Formula bar */}
-      <div className="flex items-start gap-3 rounded-xl border border-amber-200/80 bg-amber-50 px-4 py-3.5 text-sm text-amber-950 shadow-sm dark:border-amber-900/50 dark:bg-amber-950/25 dark:text-amber-100">
-        <Lightbulb className="mt-0.5 shrink-0 text-amber-500" size={18} />
-        <p>
-          <span className="font-bold">Late minutes</span>
-          {' = (Check In Time − Work Start Time) − Grace Period'}
-        </p>
       </div>
 
       {/* Mobile FAB */}
       <button
         type="button"
         onClick={() => setRuleModal({ mode: 'add', form: { ...EMPTY_RULE }, schedules: workSchedules })}
-        className="fixed bottom-24 right-4 z-20 grid h-14 w-14 place-items-center rounded-full bg-emerald-600 text-white shadow-xl lg:hidden"
+        className="fixed bottom-24 right-4 z-20 grid h-13 w-13 place-items-center rounded-full bg-emerald-600 text-white shadow-xl lg:hidden"
         aria-label="Add rule"
       >
-        <Plus size={24} />
+        <Plus size={22} />
       </button>
 
       {ruleModal && (
@@ -471,17 +514,18 @@ export default function LateRulesSettings() {
   )
 }
 
-function SectionCard({ number, title, icon: Icon, children, action }) {
+function SectionCard({ title, subtitle, icon: Icon, children, action }) {
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm ring-1 ring-slate-100/80 transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:ring-slate-800">
-      <div className="mb-5 flex items-start justify-between gap-3">
+    <div className="flex h-full flex-col rounded-2xl border border-slate-200/85 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+      <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
         <div className="flex items-center gap-3">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
-            <Icon size={20} />
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-500/20 dark:bg-emerald-950/50 dark:text-emerald-400">
+            <Icon size={18} />
           </div>
-          <h3 className="text-base font-bold text-slate-950 dark:text-white">
-            {number}. {title}
-          </h3>
+          <div>
+            <h3 className="text-sm font-bold text-slate-950 dark:text-white">{title}</h3>
+            {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
+          </div>
         </div>
         {action}
       </div>
@@ -491,20 +535,22 @@ function SectionCard({ number, title, icon: Icon, children, action }) {
 }
 
 function SummaryCard({ icon: Icon, color, label, value }) {
-  const iconBg = {
-    emerald: 'bg-emerald-50 text-emerald-600',
-    amber: 'bg-amber-50 text-amber-600',
-    rose: 'bg-rose-50 text-rose-600',
-    violet: 'bg-violet-50 text-violet-600',
+  const tones = {
+    emerald: { icon: 'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-500/20 dark:bg-emerald-950/60 dark:text-emerald-400', bar: 'bg-emerald-500' },
+    amber:   { icon: 'bg-amber-50 text-amber-600 ring-1 ring-amber-500/20 dark:bg-amber-950/60 dark:text-amber-400', bar: 'bg-amber-500' },
+    rose:    { icon: 'bg-rose-50 text-rose-600 ring-1 ring-rose-500/20 dark:bg-rose-950/60 dark:text-rose-400', bar: 'bg-rose-500' },
+    violet:  { icon: 'bg-violet-50 text-violet-600 ring-1 ring-violet-500/20 dark:bg-violet-950/60 dark:text-violet-400', bar: 'bg-violet-500' },
   }
+  const t = tones[color] || tones.emerald
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm ring-1 ring-slate-100/80 dark:border-slate-800 dark:bg-slate-900 dark:ring-slate-800">
-      <div className={clsx('grid h-12 w-12 shrink-0 place-items-center rounded-xl', iconBg[color])}>
-        <Icon size={22} />
+    <div className="relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-slate-200/85 bg-white px-4 py-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+      <span className={clsx('absolute inset-y-2.5 left-0 w-1 rounded-r-full opacity-75', t.bar)} />
+      <div className={clsx('grid h-10 w-10 shrink-0 place-items-center rounded-xl', t.icon)}>
+        <Icon size={18} />
       </div>
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</p>
-        <p className="mt-0.5 text-xl font-bold text-slate-900 dark:text-white">{value}</p>
+      <div className="min-w-0">
+        <p className="truncate text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">{label}</p>
+        <p className="mt-0.5 text-xl font-extrabold tabular-nums text-slate-950 dark:text-white">{value}</p>
       </div>
     </div>
   )
@@ -544,18 +590,6 @@ function FlowStep({ label, value, accent }) {
         {value}
       </p>
     </div>
-  )
-}
-
-function InfoBar({ children, variant }) {
-  const styles = {
-    emerald: 'border-emerald-100 bg-emerald-50/90 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300',
-    sky: 'border-sky-100 bg-sky-50/90 text-sky-800 dark:border-sky-900/50 dark:bg-sky-950/30 dark:text-sky-300',
-  }
-  return (
-    <p className={clsx('rounded-xl border px-4 py-3 text-xs font-medium leading-relaxed', styles[variant])}>
-      {children}
-    </p>
   )
 }
 
@@ -660,7 +694,7 @@ function RuleModal({ modal, onClose, onSave, workSchedules = [] }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 backdrop-blur-sm sm:items-center">
-      <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-bold">{modal.mode === 'edit' ? 'Edit Rule' : 'Add Rule'}</h3>
           <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><X size={20} /></button>

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { GoogleMap, MarkerF, PolylineF } from '@react-google-maps/api'
 import {
   AlertCircle, Bell, CalendarCheck, CheckCircle2, Clock,
-  ChevronRight, Hotel, Lock, LogIn, LogOut, MapPinned, Plus, ShoppingBag, Store, Utensils,
+  ChevronRight, Hotel, Lock, LogIn, LogOut, MapPinned, ShoppingBag, Store, Utensils,
 } from 'lucide-react'
 import {
   Bar, BarChart, CartesianGrid, Cell, Pie, PieChart,
@@ -18,22 +18,11 @@ import { canAccess, formatDate, formatTime, normaliseChart, titleCase } from '..
 // ── Entry point — shows Admin or Employee dashboard based on role ──────────────
 export default function DashboardPage({ appData, isLoaded, onAttendanceAction, user, setActive, setModal }) {
   const isAdmin = canAccess(user, ['attendance.view_all'])
-  const canVisit = canAccess(user, ['visits.create', 'visits.manage'])
   return (
     <>
       {isAdmin
         ? <AdminDashboard appData={appData} isLoaded={isLoaded} onAttendanceAction={onAttendanceAction} setActive={setActive} setModal={setModal} />
         : <EmployeeDashboard appData={appData} isLoaded={isLoaded} onAttendanceAction={onAttendanceAction} setActive={setActive} user={user} setModal={setModal} />}
-
-      {canVisit && (
-        <button
-          onClick={() => setModal('place-visit')}
-          title="Place Visit"
-          className="fixed bottom-24 right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-xl shadow-emerald-600/40 transition hover:bg-emerald-700 active:scale-95 lg:hidden"
-        >
-          <Plus size={26} strokeWidth={2.2} />
-        </button>
-      )}
     </>
   )
 }
@@ -79,15 +68,15 @@ function AdminDashboard({ appData, isLoaded, onAttendanceAction, setActive, setM
         columns={5}
       />
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
+      <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-[minmax(0,340px)_minmax(0,1fr)_minmax(0,340px)]">
         <AttendanceControlPanel attendance={appData.todayAttendance} onAttendanceAction={onAttendanceAction} />
         <AttendanceDonutChart data={donutData} total={cards.total_employees ?? 0} />
+        <div className="lg:col-span-2 xl:col-span-1">
+          <RecentActivityPanel attendance={appData.attendance} visits={appData.visits} />
+        </div>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-        <RecentActivityPanel attendance={appData.attendance} visits={appData.visits} />
-        <TodayAttendanceTable rows={todayRows} />
-      </div>
+      <TodayAttendanceTable rows={todayRows} />
     </>
   )
 }
@@ -141,10 +130,7 @@ function EmployeeDashboard({ appData, isLoaded, onAttendanceAction, setActive, u
         <MyAttendanceBarChart data={weeklyData} />
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <RecentActivityPanel attendance={appData.attendance} visits={appData.visits} />
-        <MyRequestsPanel reports={appData.reports} setActive={setActive} />
-      </div>
+      <MyRequestsPanel reports={appData.reports} setActive={setActive} />
     </>
   )
 }

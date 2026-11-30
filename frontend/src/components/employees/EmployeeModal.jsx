@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AlertCircle,
   Bell,
@@ -20,6 +20,7 @@ import {
   Phone,
   ShieldCheck,
   Trash2,
+  UserCheck,
   UserPlus,
   UserRound,
   Wifi,
@@ -42,6 +43,7 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
     department_id: employee?.department_id || '',
     position_id: employee?.position_id || '',
     branch_id: employee?.branch_id || '',
+    manager_id: employee?.manager_id || '',
     hire_date: employee?.hire_date ? String(employee.hire_date).slice(0, 10) : '',
     employment_type: employee?.employment_type || 'full_time',
     status: employee?.status || 'active',
@@ -52,7 +54,7 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
     role_id: loginRoleId,
   }
   const [form, setForm] = useState(initialForm)
-  const [options, setOptions] = useState({ departments: [], positions: [], branches: [], roles: [] })
+  const [options, setOptions] = useState({ departments: [], positions: [], branches: [], roles: [], managers: [] })
   const [photo, setPhoto] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(employee?.photo_url || '')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -64,8 +66,9 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
     ipRestriction: employee?.require_ip_restriction !== false,
   })
   const [error, setError] = useState('')
+  const [successMsg, setSuccessMsg] = useState('')
   const [saving, setSaving] = useState(false)
-  const [saveMode, setSaveMode] = useState('close')
+  const saveModeRef = useRef('close')
 
   useEffect(() => {
     api.get('/employee-options')
@@ -206,9 +209,12 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
     if (photo) body.append('photo', photo)
     if (isEdit) body.append('_method', 'PUT')
 
+    const mode = saveModeRef.current
+    saveModeRef.current = 'close'
+
     try {
       await api.post(isEdit ? `/employees/${employee.id}` : '/employees', body)
-      if (saveMode === 'another' && !isEdit) {
+      if (mode === 'another' && !isEdit) {
         setForm({
           ...initialForm,
           employee_code: '',
@@ -218,6 +224,7 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
           department_id: '',
           position_id: '',
           branch_id: '',
+          manager_id: '',
           hire_date: '',
           login_email: '',
           login_username: '',
@@ -225,9 +232,13 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
         })
         setConfirmPassword('')
         handlePhoto(null)
+        setSuccessMsg('Employee created successfully! You can add another employee.')
         onSaved({ keepOpen: true })
       } else {
-        onSaved()
+        setSuccessMsg(isEdit ? 'Employee updated successfully!' : 'Employee created successfully!')
+        window.setTimeout(() => {
+          onSaved()
+        }, 900)
       }
     } catch (exception) {
       setError(apiError(exception))
@@ -291,6 +302,12 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
 
           {/* ── Scrollable Form Body ── */}
           <div className="max-h-[calc(100vh-11rem)] space-y-4 overflow-y-auto bg-slate-50/50 p-4 dark:bg-slate-950 sm:p-6">
+            {successMsg && (
+              <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 shadow-2xs dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+                <CheckCircle2 size={18} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span className="flex-1">{successMsg}</span>
+              </div>
+            )}
 
             {/* ── Top Profile Banner (Avatar Upload + Quick Identity + Status) ── */}
             <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/85 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
@@ -464,19 +481,32 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
                         <option key={p.id} value={p.id}>{p.name}</option>
                       ))}
                   </EmployeeSelectField>
-                  <div className="sm:col-span-2">
-                    <EmployeeSelectField
-                      icon={MapPinned}
-                      label="Assigned Branch"
-                      value={form.branch_id}
-                      onChange={(value) => updateField('branch_id', value)}
-                    >
-                      <option value="">Select branch</option>
-                      {options.branches.map((b) => (
-                        <option key={b.id} value={b.id}>{b.name}</option>
+                  <EmployeeSelectField
+                    icon={MapPinned}
+                    label="Assigned Branch"
+                    value={form.branch_id}
+                    onChange={(value) => updateField('branch_id', value)}
+                  >
+                    <option value="">Select branch</option>
+                    {options.branches.map((b) => (
+                      <option key={b.id} value={b.id}>{b.name}</option>
+                    ))}
+                  </EmployeeSelectField>
+                  <EmployeeSelectField
+                    icon={UserCheck}
+                    label="Team Manager"
+                    value={form.manager_id}
+                    onChange={(value) => updateField('manager_id', value)}
+                  >
+                    <option value="">No manager</option>
+                    {(options.managers || [])
+                      .filter((m) => String(m.id) !== String(employee?.id || ''))
+                      .map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {[m.first_name, m.last_name].filter(Boolean).join(' ')}{m.employee_code ? ` (${m.employee_code})` : ''}
+                        </option>
                       ))}
-                    </EmployeeSelectField>
-                  </div>
+                  </EmployeeSelectField>
 
                   {/* Interactive Check-In Mode Cards (Separated cleanly from Role names) */}
                   <div className="sm:col-span-2">
@@ -628,7 +658,7 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
                 className="h-10 rounded-xl border border-emerald-500/60 bg-emerald-50/50 px-4 text-xs font-bold text-emerald-700 transition hover:bg-emerald-50 disabled:opacity-60 dark:border-emerald-500/40 dark:bg-emerald-950/30 dark:text-emerald-300 sm:text-sm"
                 type="submit"
                 disabled={saving}
-                onClick={() => setSaveMode('another')}
+                onClick={() => { saveModeRef.current = 'another' }}
               >
                 Save & Add Another
               </button>
@@ -637,7 +667,7 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
               className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 px-5 text-xs font-bold text-white shadow-md shadow-emerald-600/20 transition hover:from-emerald-600 hover:to-emerald-700 disabled:opacity-60 sm:text-sm"
               disabled={saving}
               type="submit"
-              onClick={() => setSaveMode('close')}
+              onClick={() => { saveModeRef.current = 'close' }}
             >
               {saving ? (
                 <>

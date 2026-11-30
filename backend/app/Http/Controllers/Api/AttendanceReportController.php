@@ -7,6 +7,7 @@ use App\Models\Attendance;
 use App\Models\Employee;
 use App\Repositories\AttendanceRepository;
 use App\Services\AttendanceReportService;
+use App\Services\WorkScheduleService;
 use Illuminate\Http\Request;
 
 class AttendanceReportController extends Controller
@@ -35,7 +36,7 @@ class AttendanceReportController extends Controller
         ]);
     }
 
-    public function employee(Request $request)
+    public function employee(Request $request, WorkScheduleService $workSchedules)
     {
         $this->authorizeReport($request, false);
 
@@ -47,6 +48,7 @@ class AttendanceReportController extends Controller
         $filters = $this->buildFilters($request, $data, false);
         $records = $this->attendance->listForReport($filters);
         $employee = Employee::with(['department', 'position', 'branch'])->find($filters['employee_id']);
+        $combined = $this->reports->employeeReportWithDayOffAndAbsent($records, $employee, $filters, $workSchedules);
 
         return response()->json([
             'employee' => $employee ? [
@@ -61,8 +63,8 @@ class AttendanceReportController extends Controller
                 'from' => $filters['from'] ?? null,
                 'to' => $filters['to'] ?? null,
             ],
-            'summary' => $this->reports->summaryForCollection($records),
-            'records' => $records->map(fn ($row) => $this->reports->formatRecord($row))->values(),
+            'summary' => $combined['summary'],
+            'records' => $combined['records'],
         ]);
     }
 

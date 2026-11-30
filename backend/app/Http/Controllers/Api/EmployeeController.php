@@ -42,6 +42,7 @@ class EmployeeController extends Controller
             'positions'   => Position::query()->orderBy('name')->get(['id', 'department_id', 'name', 'code']),
             'branches'    => Branch::query()->orderBy('name')->get(['id', 'name', 'code']),
             'roles'       => Role::query()->orderBy('name')->get(['id', 'name', 'slug']),
+            'managers'    => Employee::query()->where('status', 'active')->orderBy('first_name')->get(['id', 'employee_code', 'first_name', 'last_name']),
         ];
     }
 
@@ -51,6 +52,7 @@ class EmployeeController extends Controller
             'department_id' => ['nullable', 'exists:departments,id'],
             'position_id' => ['nullable', 'exists:positions,id'],
             'branch_id' => ['nullable', 'exists:branches,id'],
+            'manager_id' => ['nullable', 'exists:employees,id'],
             'employee_code' => ['required', 'string', 'max:50', 'unique:employees,employee_code'],
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['nullable', 'string', 'max:100'],
@@ -72,6 +74,7 @@ class EmployeeController extends Controller
         ]);
 
         $createLogin = $request->boolean('create_login');
+        $hasLoginEmail = array_key_exists('login_email', $data);
         $loginUsername = $data['login_username'] ?? null;
         $loginEmail = $data['login_email'] ?? null;
         $loginPassword = $data['login_password'] ?? null;
@@ -92,11 +95,9 @@ class EmployeeController extends Controller
                         ['name' => 'Office Staff', 'description' => 'Office employee']
                     );
 
-                $email = $loginEmail ?: 'employee-'.$employee->id.'@no-email.attendance.local';
-
                 User::create([
                     'name' => $loginUsername ?? trim($employee->first_name.' '.$employee->last_name),
-                    'email' => $email,
+                    'email' => $loginEmail ?: null,
                     'password' => Hash::make($loginPassword),
                     'role_id' => $role->id,
                     'employee_id' => $employee->id,
@@ -131,6 +132,7 @@ class EmployeeController extends Controller
             'department_id' => ['nullable', 'exists:departments,id'],
             'position_id' => ['nullable', 'exists:positions,id'],
             'branch_id' => ['nullable', 'exists:branches,id'],
+            'manager_id' => ['nullable', 'exists:employees,id', Rule::notIn([$employee->id])],
             'employee_code' => ['required', 'string', 'max:50', 'unique:employees,employee_code,'.$employee->id],
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['nullable', 'string', 'max:100'],
@@ -150,6 +152,7 @@ class EmployeeController extends Controller
             'role_id' => ['nullable', 'exists:roles,id'],
         ]);
 
+        $hasLoginEmail = array_key_exists('login_email', $data);
         $loginUsername = $data['login_username'] ?? null;
         $loginEmail = $data['login_email'] ?? null;
         $loginPassword = $data['login_password'] ?? null;
@@ -165,7 +168,7 @@ class EmployeeController extends Controller
 
         $oldValues = $employee->toArray();
 
-        DB::transaction(function () use ($employee, $data, $loginUsername, $loginEmail, $loginPassword, $roleId) {
+        DB::transaction(function () use ($employee, $data, $loginUsername, $loginEmail, $hasLoginEmail, $loginPassword, $roleId) {
             $employee->update($data);
 
             if ($employee->user) {
@@ -174,8 +177,8 @@ class EmployeeController extends Controller
                     $userData['name'] = $loginUsername;
                 }
 
-                if ($loginEmail) {
-                    $userData['email'] = $loginEmail;
+                if ($hasLoginEmail) {
+                    $userData['email'] = $loginEmail ?: null;
                 }
 
                 if ($roleId) {
@@ -199,11 +202,9 @@ class EmployeeController extends Controller
                         ['name' => 'Office Staff', 'description' => 'Office employee']
                     );
 
-                $email = $loginEmail ?: 'employee-'.$employee->id.'@no-email.attendance.local';
-
                 User::create([
                     'name' => $loginUsername ?? trim($employee->first_name.' '.$employee->last_name),
-                    'email' => $email,
+                    'email' => $loginEmail ?: null,
                     'password' => Hash::make($loginPassword),
                     'role_id' => $role->id,
                     'employee_id' => $employee->id,

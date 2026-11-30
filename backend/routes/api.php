@@ -35,6 +35,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
+Route::post('/auth/reset-password', [AuthController::class, 'resetPassword']);
 Route::get('/settings/branding', [SettingsController::class, 'branding']);
 Route::get('/certificates/verify/{token}', [CertificateController::class, 'verify']);
 Route::post('/telegram/webhook', TelegramWebhookController::class);
@@ -198,6 +199,8 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('permission:requests.create,requests.view_all');
     Route::patch('/permission-requests/{permissionRequest}/status', [PermissionRequestController::class, 'updateStatus'])
         ->middleware('permission:requests.approve');
+    Route::post('/permission-requests/{permissionRequest}/cancel', [PermissionRequestController::class, 'cancel'])
+        ->middleware('permission:requests.create,requests.view_all');
     Route::delete('/permission-requests/{permissionRequest}', [PermissionRequestController::class, 'destroy'])
         ->middleware('permission:requests.create,requests.view_all');
 
@@ -276,6 +279,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/work-schedules/{workSchedule}', [WorkScheduleController::class, 'destroy'])
         ->middleware('permission:settings.manage,settings.schedules');
     Route::post('/work-schedules/assign', [WorkScheduleController::class, 'assign'])
+        ->middleware('permission:settings.manage,settings.schedules');
+    Route::post('/work-schedules/assign-bulk', [WorkScheduleController::class, 'bulkAssign'])
         ->middleware('permission:settings.manage,settings.schedules');
     Route::put('/work-schedules/assignments/{employeeSchedule}', [WorkScheduleController::class, 'updateAssignment'])
         ->middleware('permission:settings.manage,settings.schedules');

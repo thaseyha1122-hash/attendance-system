@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class ProfileController extends Controller
 {
@@ -33,6 +34,7 @@ class ProfileController extends Controller
             'full_name'                 => ['nullable', 'string', 'max:200'],
             'first_name'                => ['nullable', 'string', 'max:100'],
             'last_name'                 => ['nullable', 'string', 'max:100'],
+            'email'                     => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'phone'                     => ['nullable', 'string', 'max:40'],
             'telegram_chat_id'          => ['nullable', 'string', 'max:32', 'regex:/^-?\d+$/'],
             'address'                   => ['nullable', 'string', 'max:1000'],
@@ -71,9 +73,19 @@ class ProfileController extends Controller
             $employee->update($emp);
         }
 
+        $userUpdates = [];
+        if (array_key_exists('email', $data)) {
+            $userUpdates['email'] = $data['email'] ? trim($data['email']) : null;
+        }
         if (! empty($data['new_password'])) {
-            $user->update(['password' => Hash::make($data['new_password'])]);
+            $userUpdates['password'] = Hash::make($data['new_password']);
+        }
 
+        if ($userUpdates !== []) {
+            $user->update($userUpdates);
+        }
+
+        if (! empty($data['new_password'])) {
             UserActivityService::log(
                 action: 'password_changed',
                 module: 'auth',

@@ -34,12 +34,23 @@ class PermissionRequestController extends Controller
 
     public function index(Request $request)
     {
+        $user = $request->user();
+        $isGlobal = $this->isGlobalRequestReviewer($user);
+        $isManagerOrApprover = ! $isGlobal && ($this->isManagerOrApprover($user));
+
         $query = PermissionRequest::query()
-            ->with(['employee.department', 'replacementEmployee', 'reviewer'])
-            ->when(
-                ! $request->user()->hasPermission('requests.view_all'),
-                fn ($q) => $q->where('employee_id', $request->user()->employee_id)
-            )
+            ->with(['employee.department', 'employee.manager', 'replacementEmployee', 'approver', 'reviewer'])
+            ->when(! $isGlobal, function ($q) use ($user, $isManagerOrApprover) {
+                $q->where(function ($scope) use ($user, $isManagerOrApprover) {
+                    $scope->where('employee_id', $user->employee_id);
+                    if ($isManagerOrApprover) {
+                        if ($user->employee_id) {
+                            $scope->orWhereHas('employee', fn ($eq) => $eq->where('manager_id', $user->employee_id));
+                        }
+                        $scope->orWhere('approver_id', $user->id);
+                    }
+                });
+            })
             ->when($request->status, fn ($q, $status) => $q->where('status', strtolower($status)))
             ->when($request->type, fn ($q, $type) => $q->where('type', $type))
             ->latest();
@@ -66,9 +77,13 @@ class PermissionRequestController extends Controller
 
         $attachment = $this->storeAttachment($request);
 
+        $employee->loadMissing('manager.user');
+        $approverId = $data['approver_id'] ?? $employee->manager?->user?->id;
+
         $record = PermissionRequest::create([
             'employee_id' => $employee->id,
             'replacement_employee_id' => $data['replacement_employee_id'] ?? null,
+            'approver_id' => $approverId,
             'request_code' => 'PR-PENDING-'.uniqid(),
             'type' => $data['type'],
             'request_date' => $data['request_date'],
@@ -96,7 +111,7 @@ class PermissionRequestController extends Controller
             'request_code' => sprintf('PR-%s-%04d', $record->created_at->format('Y'), $record->id),
         ]);
 
-        $record = $record->fresh(['employee', 'replacementEmployee', 'reviewer']);
+        $record = $record->fresh(['employee.manager.user', 'replacementEmployee', 'approver', 'reviewer']);
 
         $this->createReviewerNotifications($record);
 
@@ -146,7 +161,7 @@ class PermissionRequestController extends Controller
                 $data['reviewed_by'] = null;
                 $data['reviewed_at'] = null;
             } else {
-                $data['admin_notes'] = $data['admin_notes'] ?? ($data['status'] === 'approved' ? 'Approved.' : 'Rejected.');
+                $data['admin_notes'] = $data['admin_notes'] ?? ($data['status'] === 'approved' ? 'Approved.' : ($data['status'] === 'cancelled' ? 'Cancelled.' : 'Rejected.'));
                 $data['reviewed_by'] = $request->user()->id;
                 $data['reviewed_at'] = now();
             }
@@ -186,6 +201,11 @@ class PermissionRequestController extends Controller
 
     public function updateStatus(Request $request, PermissionRequest $permissionRequest, TelegramNotificationService $telegram, AttendanceService $attendance)
     {
+        $permissionRequest->loadMissing('employee');
+        if (! $this->canReviewRequest($request->user(), $permissionRequest)) {
+            abort(403, 'You can only review requests from your team or assigned to you.');
+        }
+
         if ($permissionRequest->status !== 'pending') {
             throw ValidationException::withMessages(['status' => 'Only pending requests can be reviewed.']);
         }
@@ -233,6 +253,48 @@ class PermissionRequestController extends Controller
             recordId: $updated->id,
             oldValues: ['status' => 'pending'],
             newValues: ['status' => $data['status'], 'admin_notes' => $updated->admin_notes],
+            status: 'success',
+            request: $request
+        );
+
+        return $updated;
+    }
+
+    public function cancel(Request $request, PermissionRequest $permissionRequest, TelegramNotificationService $telegram)
+    {
+        $this->assertOwnPending($request, $permissionRequest);
+
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'max:5000'],
+        ]);
+
+        $actorName = $request->user()->name ?? 'User';
+        $cancelReason = trim($data['reason']);
+
+        $permissionRequest->update([
+            'status' => 'cancelled',
+            'admin_notes' => "Cancelled by {$actorName}: {$cancelReason}",
+            'reviewed_by' => $request->user()->id,
+            'reviewed_at' => now(),
+        ]);
+
+        $updated = $permissionRequest->fresh(['employee', 'replacementEmployee', 'reviewer']);
+
+        $this->replyToPermissionRequestMessage(
+            $telegram,
+            $updated,
+            $this->buildDeletedReplyMessage($updated, $actorName)
+        );
+
+        UserActivityService::log(
+            action: 'leave_cancelled',
+            module: 'leave',
+            description: "Leave request {$updated->request_code} ({$updated->type}) cancelled by {$actorName}: {$cancelReason}",
+            userId: $request->user()->id,
+            recordType: 'permission_requests',
+            recordId: $updated->id,
+            oldValues: ['status' => 'pending'],
+            newValues: ['status' => 'cancelled', 'admin_notes' => $updated->admin_notes],
             status: 'success',
             request: $request
         );
@@ -290,6 +352,7 @@ class PermissionRequestController extends Controller
         return $request->validate([
             'type' => [$required, 'string', 'max:100', Rule::in(self::TYPES)],
             'replacement_employee_id' => ['nullable', 'exists:employees,id'],
+            'approver_id' => ['nullable', 'integer', 'exists:users,id'],
             'request_date' => [$required, 'date'],
             'request_date_end' => ['nullable', 'date', 'after_or_equal:request_date'],
             'return_date' => ['nullable', 'date', 'after:request_date_end'],
@@ -302,7 +365,7 @@ class PermissionRequestController extends Controller
             'duration_type' => ['nullable', Rule::in(['single_day', 'multiple_day', 'hours'])],
             'reason' => [$required, 'string', 'max:5000'],
             'note' => ['nullable', 'string', 'max:5000'],
-            'status' => ['sometimes', Rule::in(['pending', 'approved', 'rejected'])],
+            'status' => ['sometimes', Rule::in(['pending', 'approved', 'rejected', 'cancelled'])],
             'admin_notes' => ['nullable', 'string', 'max:5000'],
             'attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
             'is_emergency' => ['nullable', 'boolean'],
@@ -540,8 +603,49 @@ class PermissionRequestController extends Controller
         return "{$payload}:{$signature}";
     }
 
+    private function isGlobalRequestReviewer(User $user): bool
+    {
+        $slug = $user->role?->slug;
+        if (in_array($slug, ['super_admin', 'admin', 'hr'], true)) {
+            return true;
+        }
+
+        return $user->hasPermission('requests.view_all')
+            && ! in_array($slug, ['manager', 'approver'], true);
+    }
+
+    private function isManagerOrApprover(User $user): bool
+    {
+        $slug = $user->role?->slug;
+        if (in_array($slug, ['manager', 'approver'], true) || $user->hasPermission('requests.approve')) {
+            return true;
+        }
+
+        return $user->employee_id
+            ? Employee::query()->where('manager_id', $user->employee_id)->exists()
+            : false;
+    }
+
+    private function canReviewRequest(User $user, PermissionRequest $permissionRequest): bool
+    {
+        if ($this->isGlobalRequestReviewer($user)) {
+            return true;
+        }
+
+        if ($permissionRequest->approver_id && (int) $permissionRequest->approver_id === (int) $user->id) {
+            return true;
+        }
+
+        if ($user->employee_id && (int) $permissionRequest->employee?->manager_id === (int) $user->employee_id) {
+            return true;
+        }
+
+        return false;
+    }
+
     private function createReviewerNotifications(PermissionRequest $record): void
     {
+        $record->loadMissing(['employee.manager.user', 'approver']);
         $employee = $record->employee;
         $payload = [
             'type' => self::EVENT_KEY,
@@ -554,15 +658,36 @@ class PermissionRequestController extends Controller
             ],
         ];
 
-        User::query()
+        $recipientIds = collect();
+
+        // Admin / HR / Super Admin see all permission request notifications
+        $globalReviewers = User::query()
             ->with('role.permissions')
             ->where('status', 'active')
             ->whereHas('role', fn ($query) => $query
-                ->where('slug', 'super_admin')
-                ->orWhereHas('permissions', fn ($permissionQuery) => $permissionQuery
-                    ->whereIn('slug', ['requests.view_all', 'requests.approve'])))
-            ->get()
-            ->each(fn (User $user) => Notification::create($payload + ['user_id' => $user->id]));
+                ->whereIn('slug', ['super_admin', 'admin', 'hr'])
+                ->orWhere(fn ($q) => $q
+                    ->whereNotIn('slug', ['manager', 'approver'])
+                    ->whereHas('permissions', fn ($permissionQuery) => $permissionQuery
+                        ->whereIn('slug', ['requests.view_all', 'requests.approve']))))
+            ->pluck('id');
+        $recipientIds = $recipientIds->merge($globalReviewers);
+
+        // Manager sees notifications for employees assigned to their team
+        $managerUser = $employee?->manager?->user;
+        if ($managerUser && $managerUser->status === 'active') {
+            $recipientIds->push($managerUser->id);
+        }
+
+        // Approver sees notifications for requests assigned to them
+        if ($record->approver && $record->approver->status === 'active') {
+            $recipientIds->push($record->approver->id);
+        }
+
+        $recipientIds
+            ->filter(fn ($id) => $id && (int) $id !== (int) $employee?->user?->id)
+            ->unique()
+            ->each(fn ($userId) => Notification::create($payload + ['user_id' => $userId]));
     }
 
     private function storeTelegramMessageReference(PermissionRequest $record, array $results): void
@@ -788,16 +913,17 @@ class PermissionRequestController extends Controller
             throw ValidationException::withMessages(['status' => 'Only pending requests can be changed.']);
         }
 
-        $canManageAll = $request->user()->hasPermission('requests.view_all');
+        $permissionRequest->loadMissing('employee');
+        $canManage = $this->canReviewRequest($request->user(), $permissionRequest);
 
-        if (! $canManageAll && $permissionRequest->employee_id !== $request->user()->employee_id) {
+        if (! $canManage && $permissionRequest->employee_id !== $request->user()->employee_id) {
             abort(403, 'You can only modify your own permission requests.');
         }
     }
 
     private function assertCanUpdateRequest(Request $request, PermissionRequest $permissionRequest): void
     {
-        if ($request->user()->hasPermission('requests.view_all')) {
+        if ($this->isGlobalRequestReviewer($request->user())) {
             return;
         }
 

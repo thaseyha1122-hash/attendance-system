@@ -32,6 +32,7 @@ export function ResponsiveReportTable({
   selectedRowKey,
   renderMobileCard,
   minWidthClass = 'min-w-[720px] lg:min-w-[1000px]',
+  tableOnMobile = false,
   footer,
   rowClassName,
 }) {
@@ -57,26 +58,28 @@ export function ResponsiveReportTable({
   return (
     <>
       {/* Mobile (< md): Clean compact record cards */}
-      <div className="space-y-3 p-3.5 md:hidden">
-        {rows.map((row, index) => {
-          const key = rowKey(row, index)
-          if (renderMobileCard) {
-            return <div key={key}>{renderMobileCard(row, index)}</div>
-          }
-          return (
-            <DefaultMobileCard
-              key={key}
-              columns={columns}
-              row={row}
-              index={index}
-              onClick={onRowClick ? () => onRowClick(row) : undefined}
-            />
-          )
-        })}
-      </div>
+      {!tableOnMobile && (
+        <div className="space-y-3 p-3.5 md:hidden">
+          {rows.map((row, index) => {
+            const key = rowKey(row, index)
+            if (renderMobileCard) {
+              return <div key={key}>{renderMobileCard(row, index)}</div>
+            }
+            return (
+              <DefaultMobileCard
+                key={key}
+                columns={columns}
+                row={row}
+                index={index}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+              />
+            )
+          })}
+        </div>
+      )}
 
       {/* Tablet (md..lg) & Desktop (lg+): Responsive data table */}
-      <div className="hidden overflow-x-auto md:block">
+      <div className={clsx('overflow-x-auto', !tableOnMobile && 'hidden md:block')}>
         <table className={clsx('w-full text-left text-sm', minWidthClass)}>
           <thead>
             <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
@@ -246,32 +249,38 @@ export function ReportDetailModal({ open, title, subtitle, badge, fields = [], o
       onClick={onClose}
     >
       <div
-        className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:rounded-2xl"
+        className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-slate-200/85 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-4 dark:border-slate-800 dark:bg-slate-950/40">
           <div className="min-w-0">
-            <h3 className="truncate text-base font-extrabold text-slate-950 dark:text-white">{title}</h3>
-            {subtitle && <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
+            <h3 className="truncate text-base font-bold text-slate-950 dark:text-white">{title}</h3>
+            {subtitle && <p className="mt-0.5 truncate text-xs font-medium text-slate-500 dark:text-slate-400">{subtitle}</p>}
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {badge}
             <button
               type="button"
               onClick={onClose}
-              className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+              className="grid h-8 w-8 place-items-center rounded-xl border border-slate-200/80 bg-white text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:hover:text-slate-200"
               aria-label="Close details"
             >
-              <X size={17} />
+              <X size={15} />
             </button>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5">
-          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+          <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {fields.map((field) => (
-              <div key={field.label} className={clsx('min-w-0', field.wide && 'sm:col-span-2')}>
-                <dt className="text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+              <div
+                key={field.label}
+                className={clsx(
+                  'min-w-0 rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 dark:border-slate-800/80 dark:bg-slate-950/40',
+                  field.wide && 'sm:col-span-2',
+                )}
+              >
+                <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                   {field.label}
                 </dt>
                 <dd className="mt-1 break-words text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -283,7 +292,7 @@ export function ReportDetailModal({ open, title, subtitle, badge, fields = [], o
         </div>
 
         {footer && (
-          <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3.5 dark:border-slate-800">
+          <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/40 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-950/30">
             {footer}
           </div>
         )}

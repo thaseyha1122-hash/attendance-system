@@ -9,6 +9,7 @@ class PermissionRequest extends Model
     protected $fillable = [
         'employee_id',
         'replacement_employee_id',
+        'approver_id',
         'request_code',
         'type',
         'request_date',
@@ -57,6 +58,11 @@ class PermissionRequest extends Model
     public function replacementEmployee()
     {
         return $this->belongsTo(Employee::class, 'replacement_employee_id');
+    }
+
+    public function approver()
+    {
+        return $this->belongsTo(User::class, 'approver_id');
     }
 
     public function reviewer()

@@ -130,6 +130,7 @@ export const authService = {
     return data
   },
   forgotPassword: (email) => api.post('/auth/forgot-password', { email }).then((response) => response.data),
+  resetPassword: (payload) => api.post('/auth/reset-password', payload).then((response) => response.data),
   me: () =>
     api.get('/auth/me').then((response) => {
       if (response.data) {
@@ -176,6 +177,7 @@ export const permissionRequestService = {
     return api.patch(`/permission-requests/${id}`, payload).then((response) => response.data)
   },
   updateStatus: (id, payload) => api.patch(`/permission-requests/${id}/status`, payload).then((response) => response.data),
+  cancel: (id, reason) => api.post(`/permission-requests/${id}/cancel`, { reason }).then((response) => response.data),
   remove: (id) => api.delete(`/permission-requests/${id}`),
 }
 

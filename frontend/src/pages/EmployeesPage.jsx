@@ -46,8 +46,8 @@ export default function EmployeesPage({ appData, refresh, setModal, setEditingEm
   const [loading, setLoading] = useState(false)
 
   const employees = useMemo(() => {
-    if (fetchedEmployees !== null) return fetchedEmployees
-    return appData.employees || []
+    if (appData.employees?.length) return appData.employees
+    return fetchedEmployees || []
   }, [fetchedEmployees, appData.employees])
 
   const loadEmployees = useCallback(async () => {

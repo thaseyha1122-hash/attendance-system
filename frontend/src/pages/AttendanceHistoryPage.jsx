@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  BarChart3, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Clock,
-  Download, Eye, FileSpreadsheet, FileText, Image, ListFilter, LogOut, MapPin, Pencil, RefreshCw,
+  CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Clock,
+  Download, Eye, Image, LogOut, MapPin, Pencil, RefreshCw,
   Search, UserMinus, Users, X,
 } from 'lucide-react'
 import clsx from 'clsx'
@@ -9,12 +9,12 @@ import { api } from '../services/api'
 import { ReportDetailModal, ReportRecordCard, ResponsiveReportTable } from '../components/reports/ResponsiveReportTable'
 import { attendanceLocationMapUrl, canAccess, employeeFullName, initials } from '../utils/format'
 import EditAttendanceModal from '../components/attendance/EditAttendanceModal'
-import AdminAttendanceReportsPage from './AdminAttendanceReportsPage'
 
 const STATUS_STYLE = {
   present:  { label: 'Present',     dot: 'bg-emerald-500', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400' },
   late:     { label: 'Late',        dot: 'bg-amber-400',   cls: 'bg-amber-100  text-amber-700  dark:bg-amber-950/60  dark:text-amber-400'  },
   absent:   { label: 'Absent',      dot: 'bg-rose-500',    cls: 'bg-rose-100   text-rose-700   dark:bg-rose-950/60   dark:text-rose-400'   },
+  day_off:  { label: 'Day Off',     dot: 'bg-sky-400',     cls: 'bg-sky-100    text-sky-700    dark:bg-sky-950/60    dark:text-sky-400'    },
   half_day: { label: 'Half Day',    dot: 'bg-sky-400',     cls: 'bg-sky-100    text-sky-700    dark:bg-sky-950/60    dark:text-sky-400'    },
   on_leave: { label: 'On Leave',    dot: 'bg-sky-400',     cls: 'bg-sky-100    text-sky-700    dark:bg-sky-950/60    dark:text-sky-400'    },
 }
@@ -52,13 +52,14 @@ function shiftMonthString(monthStr, delta) {
   return localMonthString(d)
 }
 
-export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMode = 'all', initialTab = 'daily' }) {
+export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMode = 'all' }) {
   const currentMonth = useMemo(() => localMonthString(), [])
   const prevMonth = useMemo(() => shiftMonthString(currentMonth, -1), [currentMonth])
-  const [activeTab, setActiveTab]         = useState(initialTab)
   const [rows, setRows]                   = useState([])
+  const [schedules, setSchedules]         = useState([])
+  const [scheduleByEmp, setScheduleByEmp] = useState({})
   const [loading, setLoading]             = useState(true)
-  const [period, setPeriod]               = useState('latest')
+  const [period, setPeriod]               = useState('this')
   const [fromDate, setFromDate]           = useState(() => `${localMonthString()}-01`)
   const [toDate, setToDate]               = useState(() => localDateString())
   const [department, setDept]             = useState('')
@@ -72,9 +73,6 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
   const [editingAttendance, setEditing]   = useState(null)
   const [photoPreview, setPhotoPreview]   = useState(null)
   const [detailItem, setDetailItem]       = useState(null)
-  const [reportExporting, setReportExporting] = useState(false)
-  const reportRef = useRef(null)
-  const canExportReports = canAccess(user, ['reports.attendance.export', 'reports.attendance.view_all', 'attendance.view_all'])
 
   const todayStr = localDateString()
   const yesterdayStr = useMemo(() => {
@@ -91,7 +89,7 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const params = { per_page: 500 }
+      const params = { per_page: period === 'latest' && !status ? 100 : 300 }
       const effectiveDate = singleDate || (status === 'absent' ? todayStr : '')
       if (effectiveDate) {
         params.date = effectiveDate
@@ -119,10 +117,31 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
   }, [singleDate, todayStr, status, period, currentMonth, prevMonth, fromDate, toDate])
 
   useEffect(() => {
-    if (activeTab === 'daily') {
-      load()
-    }
-  }, [load, activeTab])
+    load()
+  }, [load])
+
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      api.get('/work-schedules').catch(() => ({ data: { data: [] } })),
+      api.get('/work-schedules/assignments').catch(() => ({ data: { data: [] } })),
+    ]).then(([schedRes, assignRes]) => {
+      if (!active) return
+      const schedList = schedRes?.data?.data || schedRes?.data || []
+      const assignList = assignRes?.data?.data || assignRes?.data || []
+      setSchedules(Array.isArray(schedList) ? schedList : [])
+      const map = {}
+      if (Array.isArray(assignList)) {
+        assignList.forEach((item) => {
+          const empId = item.employee_id ?? item.id
+          const sched = item.work_schedule || schedList.find((s) => Number(s.id) === Number(item.work_schedule_id))
+          if (empId && sched) map[Number(empId)] = sched
+        })
+      }
+      setScheduleByEmp(map)
+    })
+    return () => { active = false }
+  }, [])
 
   /* ── Derived filter options ───────────────────────────────────── */
   const employees    = appData?.employees || []
@@ -130,38 +149,111 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
   const positions    = useMemo(() => [...new Set(employees.map((e) => e.position?.name).filter(Boolean))].sort(),   [employees])
   const branches     = useMemo(() => [...new Set(employees.map((e) => e.branch?.name).filter(Boolean))].sort(),     [employees])
   const displayRows = useMemo(() => {
-    const targetAbsentDate = singleDate || (status === 'absent' ? todayStr : '')
-    const shouldAddAbsentRows = viewMode === 'all' && targetAbsentDate && (!status || status === 'absent')
+    const canSynthesize = viewMode === 'all' && (!status || status === 'absent' || status === 'day_off')
+    if (!canSynthesize) return rows
 
-    if (!shouldAddAbsentRows) return rows
+    let synthFrom = ''
+    let synthTo = ''
+    if (singleDate) {
+      synthFrom = singleDate
+      synthTo = singleDate
+    } else if (period === 'this') {
+      synthFrom = `${currentMonth}-01`
+      synthTo = todayStr
+    } else if (period === 'last') {
+      const [y, m] = prevMonth.split('-').map(Number)
+      const lastDay = new Date(y, m, 0).getDate()
+      synthFrom = `${prevMonth}-01`
+      synthTo = `${prevMonth}-${String(lastDay).padStart(2, '0')}`
+    } else if (period === 'custom' && fromDate && toDate && toDate >= fromDate) {
+      synthFrom = fromDate
+      synthTo = toDate > todayStr ? todayStr : toDate
+    } else if (period === 'latest') {
+      synthFrom = todayStr
+      synthTo = todayStr
+    }
 
-    const employeeIdsWithAttendance = new Set(
-      rows
-        .map((row) => Number(row.employee_id ?? row.employee?.id))
-        .filter(Boolean),
+    if (!synthFrom || !synthTo || synthFrom > synthTo) return rows
+    if (synthTo > todayStr) synthTo = todayStr
+
+    // Build date list (cap at 31 days to keep client synthesis fast)
+    const dates = []
+    const cursor = new Date(`${synthTo}T00:00:00`)
+    const minDate = new Date(`${synthFrom}T00:00:00`)
+    while (cursor >= minDate && dates.length < 31) {
+      dates.push(localDateString(cursor))
+      cursor.setDate(cursor.getDate() - 1)
+    }
+
+    const existingKeys = new Set(
+      rows.map((row) => {
+        const d = (row.attendance_date || row.date || row.check_in_at || '').slice(0, 10)
+        const eid = Number(row.employee_id ?? row.employee?.id)
+        return `${eid}:${d}`
+      }),
     )
 
-    const syntheticAbsentRows = employees
-      .filter((employee) => (employee.status || 'active') === 'active')
-      .filter((employee) => !employeeIdsWithAttendance.has(Number(employee.id)))
-      .map((employee) => ({
-        id: `absent-${targetAbsentDate}-${employee.id}`,
-        employee_id: employee.id,
-        employee,
-        attendance_date: targetAbsentDate,
-        date: targetAbsentDate,
-        check_in_at: null,
-        check_out_at: null,
-        work_minutes: null,
-        status: 'absent',
-        type: employee.employment_type === 'outdoor_sales' ? 'outdoor' : 'office',
-        check_in_address: '',
-        check_out_address: '',
-        synthetic_absent: true,
-      }))
+    const DAY_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+    const defaultSchedule = schedules.find((s) => s.is_default) || schedules[0] || null
+    const approvedReqs = (appData?.requests || appData?.permissionRequests || []).filter(
+      (r) => String(r.status || '').toLowerCase() === 'approved' && (r.type === 'Day Off' || r.type === 'Personal Leave'),
+    )
 
-    return [...rows, ...syntheticAbsentRows]
-  }, [rows, employees, singleDate, todayStr, status, viewMode])
+    const targetEmployees = employees
+      .filter((emp) => (emp.status || 'active') === 'active')
+      .filter((emp) => !employeeId || String(emp.id) === String(employeeId))
+
+    const syntheticRows = []
+    for (const dateStr of dates) {
+      const dayOfWeek = new Date(`${dateStr}T00:00:00`).getDay()
+      const dayKey = DAY_KEYS[dayOfWeek]
+      const isWeekend = dayOfWeek === 0 || dayOfWeek === 6
+
+      for (const emp of targetEmployees) {
+        const hireDate = emp.hire_date ? String(emp.hire_date).slice(0, 10) : ''
+        if (hireDate && dateStr < hireDate) continue
+        if (existingKeys.has(`${emp.id}:${dateStr}`)) continue
+
+        const matchedReq = approvedReqs.find((r) => {
+          if (Number(r.employee_id) !== Number(emp.id)) return false
+          const start = String(r.request_date || '').slice(0, 10)
+          const end = String(r.request_date_end || start).slice(0, 10)
+          return start && dateStr >= start && dateStr <= end
+        })
+
+        let derivedStatus = 'absent'
+        if (matchedReq?.type === 'Day Off') {
+          derivedStatus = 'day_off'
+        } else if (matchedReq?.type === 'Personal Leave') {
+          derivedStatus = 'on_leave'
+        } else {
+          const empSchedule = scheduleByEmp[Number(emp.id)] || emp.work_schedule || defaultSchedule
+          const isWorkingDay = empSchedule ? Boolean(empSchedule[`${dayKey}_start`]) : !isWeekend
+          derivedStatus = isWorkingDay ? 'absent' : 'day_off'
+        }
+
+        if (status && derivedStatus !== status) continue
+
+        syntheticRows.push({
+          id: `${derivedStatus}-${dateStr}-${emp.id}`,
+          employee_id: emp.id,
+          employee: emp,
+          attendance_date: dateStr,
+          date: dateStr,
+          check_in_at: null,
+          check_out_at: null,
+          work_minutes: null,
+          status: derivedStatus,
+          type: emp.employment_type === 'outdoor_sales' ? 'outdoor' : 'office',
+          check_in_address: '',
+          check_out_address: '',
+          synthetic_absent: derivedStatus === 'absent',
+        })
+      }
+    }
+
+    return [...rows, ...syntheticRows]
+  }, [rows, employees, employeeId, appData, schedules, scheduleByEmp, singleDate, todayStr, status, viewMode, period, currentMonth, prevMonth, fromDate, toDate])
 
   /* ── Client-side filtering (sorted latest record first) ───────── */
   const filtered = useMemo(() => {
@@ -184,7 +276,7 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
         if (position   && item.employee?.position?.name   !== position)   return false
         if (branch     && item.employee?.branch?.name     !== branch)     return false
         if (type       && item.type !== type)                              return false
-        if (status === 'absent' && item.status !== 'absent')               return false
+        if (status && item.status !== status)                              return false
         return true
       })
       .sort((a, b) => {
@@ -214,12 +306,13 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
   }, [filtered])
 
   /* ── Pagination ───────────────────────────────────────────────── */
-  const totalPages  = Math.max(1, Math.ceil(filtered.length / perPage))
+  const effectivePerPage = perPage === 'all' ? Math.max(1, filtered.length) : perPage
+  const totalPages  = Math.max(1, Math.ceil(filtered.length / effectivePerPage))
   const safePage    = Math.min(page, totalPages)
-  const paginated   = filtered.slice((safePage - 1) * perPage, safePage * perPage)
+  const paginated   = perPage === 'all' ? filtered : filtered.slice((safePage - 1) * effectivePerPage, safePage * effectivePerPage)
 
   const reset = () => {
-    setPeriod('latest')
+    setPeriod('this')
     setFromDate(`${currentMonth}-01`)
     setToDate(localDateString())
     setDept('')
@@ -259,83 +352,26 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
 
   return (
     <div className="space-y-4">
-      {/* ── Mode Switcher & Actions ───────────────────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-3 py-2 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
-          <button
-            type="button"
-            onClick={() => setActiveTab('daily')}
-            className={clsx(
-              'inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition sm:text-sm',
-              activeTab === 'daily'
-                ? 'bg-white text-emerald-700 shadow-xs dark:bg-slate-900 dark:text-emerald-400'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
-            )}
-          >
-            <ListFilter size={15} />
-            Daily Attendance
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('analytics')}
-            className={clsx(
-              'inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition sm:text-sm',
-              activeTab === 'analytics'
-                ? 'bg-white text-emerald-700 shadow-xs dark:bg-slate-900 dark:text-emerald-400'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
-            )}
-          >
-            <BarChart3 size={15} />
-            Attendance Reports
-          </button>
-        </div>
-
-        {activeTab === 'daily' ? (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={exportCsv}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
-            >
-              <Download size={14} />
-              Export CSV
-            </button>
-            <button
-              type="button"
-              onClick={load}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              <RefreshCw size={14} className={loading ? 'animate-spin text-emerald-500' : ''} />
-              Refresh
-            </button>
-          </div>
-        ) : canExportReports && (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => reportRef.current?.exportExcel?.()}
-              disabled={reportExporting}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-60"
-            >
-              <FileSpreadsheet size={14} />
-              {reportExporting ? 'Exporting…' : 'Export Excel'}
-            </button>
-            <button
-              type="button"
-              onClick={() => reportRef.current?.exportPdf?.()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3.5 text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:border-rose-900/60 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/30"
-            >
-              <FileText size={14} />
-              Export PDF
-            </button>
-          </div>
-        )}
+      {/* ── Actions Bar ───────────────────────────────────────────── */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={exportCsv}
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
+        >
+          <Download size={14} />
+          Export CSV
+        </button>
+        <button
+          type="button"
+          onClick={load}
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        >
+          <RefreshCw size={14} className={loading ? 'animate-spin text-emerald-500' : ''} />
+          Refresh
+        </button>
       </div>
 
-      {activeTab === 'analytics' ? (
-        <AdminAttendanceReportsPage ref={reportRef} user={user} appData={appData} isLoaded={isLoaded} onExportingChange={setReportExporting} />
-      ) : (
-        <>
       {/* ── Stats row ───────────────────────────────────────────── */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
         {stats.map((stat) => <StatCard key={stat.label} {...stat} />)}
@@ -446,6 +482,7 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
                 <option value="present">Present</option>
                 <option value="late">Late</option>
                 <option value="absent">Absent</option>
+                <option value="day_off">Day Off</option>
                 <option value="half_day">Half Day</option>
                 <option value="on_leave">On Leave</option>
               </select>
@@ -465,7 +502,7 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
                   <option value="outdoor">Outdoor</option>
                 </select>
               </div>
-              {[period !== 'latest', department, position, branch, employeeId, status, type].some(Boolean) && (
+              {[period !== 'this', department, position, branch, employeeId, status, type].some(Boolean) && (
                 <button
                   type="button"
                   onClick={reset}
@@ -482,9 +519,10 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
         {/* ── Table ───────────────────────────────────────────────── */}
         <ResponsiveReportTable
           loading={loading}
-          loadingText="Loading attendance history..."
+          loadingText="Loading attendance records..."
           emptyTitle="No attendance records found."
           rows={paginated}
+          tableOnMobile
           minWidthClass="min-w-[780px] lg:min-w-[1320px]"
           onRowClick={(item) => setDetailItem(item)}
           columns={[
@@ -493,7 +531,7 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
               label: '#',
               align: 'center',
               nowrap: true,
-              render: (_item, idx) => <span className="text-slate-400">{(safePage - 1) * perPage + idx + 1}</span>,
+              render: (_item, idx) => <span className="text-slate-400">{(safePage - 1) * effectivePerPage + idx + 1}</span>,
             },
             {
               key: 'employee',
@@ -510,6 +548,32 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
                       <p className="truncate font-semibold text-slate-900 dark:text-slate-100">{fullName || '–'}</p>
                       <p className="whitespace-nowrap text-[11px] text-slate-400">{item.employee?.employee_code || '–'}</p>
                     </div>
+                  </div>
+                )
+              },
+            },
+            {
+              key: 'date',
+              label: 'Date',
+              nowrap: true,
+              render: (item) => {
+                const raw = (item.attendance_date || item.date || item.check_in_at || '').slice(0, 10)
+                if (!raw) return <span className="text-slate-400">–</span>
+                const d = new Date(`${raw}T00:00:00`)
+                const label = Number.isNaN(d.getTime())
+                  ? raw
+                  : d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })
+                const dayShort = Number.isNaN(d.getTime())
+                  ? ''
+                  : d.toLocaleDateString([], { weekday: 'short' })
+                return (
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">{label}</span>
+                    {dayShort && (
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                        {dayShort}
+                      </span>
+                    )}
                   </div>
                 )
               },
@@ -687,16 +751,21 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
         {!loading && filtered.length > 0 && (
           <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Showing {(safePage - 1) * perPage + 1} to {Math.min(safePage * perPage, filtered.length)} of {filtered.length} entries
+              Showing {(safePage - 1) * effectivePerPage + 1} to {Math.min(safePage * effectivePerPage, filtered.length)} of {filtered.length} entries
             </p>
             <div className="flex items-center gap-2">
-              <Pagination page={safePage} totalPages={totalPages} onChange={setPage} />
+              {totalPages > 1 && <Pagination page={safePage} totalPages={totalPages} onChange={setPage} />}
               {/* Per page */}
               <select
                 className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
                 value={perPage}
-                onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1) }}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setPerPage(val === 'all' ? 'all' : Number(val))
+                  setPage(1)
+                }}
               >
+                <option value="all">All</option>
                 {[10, 25, 50, 100, 200].map((n) => <option key={n} value={n}>{n} / page</option>)}
               </select>
             </div>
@@ -749,8 +818,6 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
           </button>
         ) : null}
       />
-        </>
-      )}
     </div>
   )
 }

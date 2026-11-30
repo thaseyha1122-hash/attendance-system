@@ -24,7 +24,7 @@ export async function reverseGeocode(latitude, longitude, language) {
     lat: String(latitude),
     lon: String(longitude),
     format: 'json',
-    zoom: '14',
+    zoom: '18',
     addressdetails: '1',
     'accept-language': lang,
   })
@@ -42,18 +42,45 @@ export async function reverseGeocode(latitude, longitude, language) {
   const data = await response.json()
   const addr = data.address || {}
 
-  // Build a short label: "Sangkat/District, City" or fallback to display_name
-  const district =
-    addr.quarter ||
-    addr.suburb ||
-    addr.neighbourhood ||
-    addr.village ||
-    addr.town ||
-    addr.county ||
+  // Build full local address: Road/Street, Village, Sangkat/Quarter, Khan/District, City/Province
+  const road =
+    addr.road ||
+    addr.pedestrian ||
+    addr.footway ||
+    addr.path ||
+    addr.residential ||
+    addr.amenity ||
+    addr.building ||
     null
 
-  const city = addr.city || addr.state || null
+  const village =
+    addr.hamlet ||
+    addr.village ||
+    addr.neighbourhood ||
+    null
 
-  const parts = [district, city].filter(Boolean)
+  const sangkat =
+    addr.quarter ||
+    addr.suburb ||
+    addr.city_district ||
+    null
+
+  const khan =
+    addr.county ||
+    addr.district ||
+    addr.town ||
+    null
+
+  const city =
+    addr.city ||
+    addr.state ||
+    addr.province ||
+    null
+
+  const parts = []
+  for (const part of [road, village, sangkat, khan, city]) {
+    if (part && !parts.includes(part)) parts.push(part)
+  }
+
   return parts.length > 0 ? parts.join(', ') : (data.display_name || `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`)
 }

@@ -4,8 +4,8 @@
   "description": "Shadow Attendance & HR System",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#071927",
-  "theme_color": "#071927",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "orientation": "portrait-primary",
   "icons": [
     {

@@ -58,36 +58,34 @@ function IpRestrictionsTab({ roles }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-800 dark:border-sky-900/40 dark:bg-sky-950/30 dark:text-sky-300">
-        <p className="font-semibold">IP Address Restrictions for Attendance</p>
-        <p className="mt-1 text-sky-700 dark:text-sky-400">
-          Leave a role without IP rules to allow attendance from anywhere. Add one or more allowed IPs or Wi-Fi ranges only when you want the system to verify employees against office networks.
-        </p>
+      <div className="rounded-2xl border border-slate-200/85 bg-slate-50/80 px-4 py-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
+        <span className="font-bold text-slate-900 dark:text-white">IP Address Restrictions: </span>
+        Leave a role without IP rules to allow attendance from anywhere, or add allowed office IPs / CIDR ranges below.
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <label className="mb-2 block text-sm font-bold text-slate-700 dark:text-slate-200">Select Role</label>
+        <div className="rounded-2xl border border-slate-200/85 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+          <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Select Role</label>
           <select
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             value={selectedRoleId}
             onChange={(e) => setSelectedRoleId(e.target.value)}
           >
             {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
-          <div className="mt-4 space-y-2">
+          <div className="mt-4 space-y-1.5">
             {roles.map((r) => {
               const count = ipData.find((d) => String(d.id) === String(r.id))?.ip_addresses?.length ?? 0
               return (
                 <button key={r.id} onClick={() => setSelectedRoleId(String(r.id))}
-                  className={clsx('flex w-full items-center justify-between rounded-lg border px-3 py-2 text-sm transition',
+                  className={clsx('flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-sm transition',
                     String(r.id) === selectedRoleId
-                      ? 'border-emerald-400 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-950/30'
+                      ? 'border-emerald-500 bg-emerald-50/80 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-200'
                       : 'border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/60',
                   )}>
-                  <span className="font-medium">{r.name}</span>
-                  <span className={clsx('rounded-full px-2 py-0.5 text-xs font-bold',
-                    count > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400' : 'bg-slate-100 text-slate-400 dark:bg-slate-800')}>
+                  <span className="font-semibold">{r.name}</span>
+                  <span className={clsx('rounded-full px-2.5 py-0.5 text-[11px] font-bold',
+                    count > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400')}>
                     {count > 0 ? `${count} IP${count > 1 ? 's' : ''}` : 'Open Access'}
                   </span>
                 </button>
@@ -97,18 +95,18 @@ function IpRestrictionsTab({ roles }) {
         </div>
 
         {selectedRole && (
-          <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
-              <h3 className="font-bold text-slate-900 dark:text-slate-100">{selectedRole.name}</h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                {ipList.length === 0 ? 'No IPs configured - employees in this role can check in/out from anywhere.' : `Restricted to ${ipList.length} allowed IP address${ipList.length > 1 ? 'es' : ''}.`}
+          <div className="overflow-hidden rounded-2xl border border-slate-200/85 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{selectedRole.name}</h3>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                {ipList.length === 0 ? 'No IPs configured — employees in this role can check in/out from anywhere.' : `Restricted to ${ipList.length} allowed IP address${ipList.length > 1 ? 'es' : ''}.`}
               </p>
             </div>
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {ipList.length === 0 ? (
                 <div className="flex flex-col items-center py-8 text-center">
-                  <MapPinned size={28} className="mb-2 text-slate-300 dark:text-slate-600" />
-                  <p className="text-sm text-slate-400">No IPs added - employees in this role can check in/out from anywhere.</p>
+                  <MapPinned size={26} className="mb-2 text-slate-300 dark:text-slate-600" />
+                  <p className="text-xs text-slate-400">No IPs added — open access from any network.</p>
                 </div>
               ) : ipList.map((entry) => (
                 <div key={entry.id} className="flex items-center justify-between gap-3 px-5 py-3">
@@ -116,18 +114,18 @@ function IpRestrictionsTab({ roles }) {
                     <p className="font-mono text-sm font-semibold text-slate-800 dark:text-slate-200">{entry.ip_address}</p>
                     {entry.label && <p className="text-xs text-slate-400">{entry.label}</p>}
                   </div>
-                  <button onClick={() => removeIp(entry.id)} className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100 dark:bg-rose-950/30 dark:text-rose-400">Remove</button>
+                  <button onClick={() => removeIp(entry.id)} className="rounded-lg px-2.5 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30">Remove</button>
                 </div>
               ))}
             </div>
             {selectedRole.slug !== 'super_admin' && (
-              <div className="border-t border-slate-200 p-4 dark:border-slate-800">
-                <p className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">Add Allowed IP or Wi-Fi Range</p>
+              <div className="border-t border-slate-100 p-4 dark:border-slate-800">
+                <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Add Allowed IP or Wi-Fi Range</p>
                 <div className="grid gap-2">
-                  <input type="text" className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" placeholder="e.g. 192.168.110.0/24 or 192.168.110.127" value={newIp} onChange={(e) => setNewIp(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addIp()} />
-                  <input type="text" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" placeholder="Label (e.g. Office Wi-Fi, Branch A)" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addIp()} />
-                  <button disabled={!newIp.trim() || saving} onClick={addIp} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
-                    {saving ? 'Adding...' : '+ Add IP / Range'}
+                  <input type="text" className="h-10 w-full rounded-xl border border-slate-200 px-3 font-mono text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" placeholder="e.g. 192.168.110.0/24 or 192.168.110.127" value={newIp} onChange={(e) => setNewIp(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addIp()} />
+                  <input type="text" className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" placeholder="Label (e.g. Office Wi-Fi, Branch A)" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addIp()} />
+                  <button disabled={!newIp.trim() || saving} onClick={addIp} className="h-10 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-60">
+                    {saving ? 'Adding…' : '+ Add IP / Range'}
                   </button>
                 </div>
                 {error && <p className="mt-2 text-xs text-rose-600">{error}</p>}
@@ -490,29 +488,34 @@ export default function UsersRolesPage({ initialTab = 'assign' }) {
 
   return (
     <>
-      {/* Tab bar */}
-      <div className="rounded-lg border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="grid gap-2 sm:grid-cols-4">
-          {[
-            ['assign', 'Set Permissions', CheckCircle2],
-            ['roles', 'Roles', ShieldCheck],
-            ['permissions', 'Permissions', KeyRound],
-            ['ip', 'IP Access', MapPinned],
-          ].map(([key, label, Icon]) => (
-            <button key={key}
-              className={clsx('flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold transition',
-                activeTab === key ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800')}
-              onClick={() => setActiveTab(key)}
-            >
-              <Icon size={17} /> {label}
-            </button>
-          ))}
-        </div>
+      {/* Compact Tab bar */}
+      <div className="inline-flex flex-wrap gap-1 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-1.5 dark:border-slate-800 dark:bg-slate-950/50">
+        {[
+          ['assign', 'Set Permissions', CheckCircle2],
+          ['roles', 'Roles', ShieldCheck],
+          ['permissions', 'Permissions', KeyRound],
+          ['ip', 'IP Access', MapPinned],
+        ].map(([key, label, Icon]) => (
+          <button
+            key={key}
+            type="button"
+            className={clsx(
+              'inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-xs font-bold transition',
+              activeTab === key
+                ? 'bg-white text-emerald-700 shadow-xs ring-1 ring-slate-200/80 dark:bg-slate-900 dark:text-emerald-400 dark:ring-slate-700'
+                : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900/60 dark:hover:text-white',
+            )}
+            onClick={() => setActiveTab(key)}
+          >
+            <Icon size={14} className={activeTab === key ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'} />
+            {label}
+          </button>
+        ))}
       </div>
 
       {/* ── Roles tab ── */}
       {activeTab === 'roles' && (
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="overflow-hidden rounded-2xl border border-slate-200/85 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
           <PanelHeader title="Role List" subtitle="Create roles and assign permissions." actionLabel="Add Role" onAction={openCreate} />
           {loading ? <EmptyState text="Loading roles..." /> : roles.length === 0 ? <EmptyState text="No roles found yet." /> : (
             <div className="overflow-x-auto">
@@ -523,13 +526,19 @@ export default function UsersRolesPage({ initialTab = 'assign' }) {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {roles.map((role) => (
                     <tr key={role.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                      <td className="px-5 py-4 font-semibold">{role.name}</td>
-                      <td className="px-5 py-4">{role.slug}</td>
-                      <td className="px-5 py-4">{role.permissions_count ?? role.permissions?.length ?? 0}</td>
-                      <td className="max-w-xs truncate px-5 py-4 text-slate-500 dark:text-slate-400">{role.description || '-'}</td>
-                      <td className="px-5 py-4">
-                        <button className="mr-2 rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700" onClick={() => editRole(role)}>Edit</button>
-                        <button className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 disabled:cursor-not-allowed disabled:opacity-50" disabled={['super_admin', 'admin'].includes(role.slug)} onClick={() => deleteRole(role)}>Delete</button>
+                      <td className="px-5 py-3.5 font-semibold text-slate-900 dark:text-white">{role.name}</td>
+                      <td className="px-5 py-3.5 font-mono text-xs text-slate-500">{role.slug}</td>
+                      <td className="px-5 py-3.5">
+                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+                          {role.permissions_count ?? role.permissions?.length ?? 0}
+                        </span>
+                      </td>
+                      <td className="max-w-xs px-5 py-3.5 text-xs text-slate-500 dark:text-slate-400">{role.description || '—'}</td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <button type="button" className="text-xs font-bold text-emerald-600 hover:underline dark:text-emerald-400" onClick={() => editRole(role)}>Edit</button>
+                          <button type="button" className="text-xs font-bold text-rose-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40 dark:text-rose-400" disabled={['super_admin', 'admin'].includes(role.slug)} onClick={() => deleteRole(role)}>Delete</button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -542,7 +551,7 @@ export default function UsersRolesPage({ initialTab = 'assign' }) {
 
       {/* ── Permissions tab ── */}
       {activeTab === 'permissions' && (
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="overflow-hidden rounded-2xl border border-slate-200/85 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
           <PanelHeader title="Permission List" subtitle="Create, edit, and delete permissions." actionLabel="Add Permission" onAction={openPermissionCreate} />
           {permissionRows.length === 0 ? <EmptyState text="No permissions found." /> : (
             <div className="overflow-x-auto">
@@ -553,12 +562,14 @@ export default function UsersRolesPage({ initialTab = 'assign' }) {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {permissionRows.map((p) => (
                     <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                      <td className="px-5 py-4 font-semibold">{p.name}</td>
-                      <td className="px-5 py-4">{p.slug}</td>
-                      <td className="px-5 py-4">{p.group}</td>
-                      <td className="px-5 py-4">
-                        <button className="mr-2 rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700" onClick={() => editPermission(p)}>Edit</button>
-                        <button className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700" onClick={() => deletePermission(p)}>Delete</button>
+                      <td className="px-5 py-3.5 font-semibold text-slate-900 dark:text-white">{p.name}</td>
+                      <td className="px-5 py-3.5 font-mono text-xs text-slate-500">{p.slug}</td>
+                      <td className="px-5 py-3.5 text-xs font-semibold capitalize text-slate-600 dark:text-slate-300">{p.group}</td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <button type="button" className="text-xs font-bold text-emerald-600 hover:underline dark:text-emerald-400" onClick={() => editPermission(p)}>Edit</button>
+                          <button type="button" className="text-xs font-bold text-rose-600 hover:underline dark:text-rose-400" onClick={() => deletePermission(p)}>Delete</button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -649,52 +660,48 @@ export default function UsersRolesPage({ initialTab = 'assign' }) {
         }
 
         return (
-          <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-500 dark:text-slate-400">
-                  <span>Dashboard</span>
-                  <ChevronDown size={14} className="-rotate-90" />
-                  <span>Users & Roles</span>
-                  <ChevronDown size={14} className="-rotate-90" />
-                  <span className="text-slate-950 dark:text-white">Roles & Permissions</span>
+          <div className="overflow-hidden rounded-2xl border border-slate-200/85 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-slate-400">Role</label>
+                  <select
+                    className="h-10 min-w-[200px] rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    value={assignRoleId}
+                    onChange={(e) => selectAssignRole(e.target.value)}
+                  >
+                    {roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
+                  </select>
                 </div>
-                <h2 className="mt-6 text-2xl font-bold text-slate-950 dark:text-white">Roles & Permissions</h2>
-                <p className="mt-1 text-sm font-medium text-slate-500 dark:text-slate-400">Assign permissions to roles. Toggle ON to allow, OFF to deny.</p>
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+                  {enabledPermissionCount} / {availablePermissionIds.length} enabled
+                </span>
               </div>
 
-              <div className="flex flex-1 flex-wrap items-center justify-end gap-3">
-                <label className="relative min-w-[260px] flex-1 sm:max-w-sm">
+              <div className="flex flex-1 flex-wrap items-center justify-end gap-2.5">
+                <label className="relative min-w-[220px] flex-1 sm:max-w-xs">
                   <span className="sr-only">Search permission</span>
-                  <Search size={18} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
-                    className="h-11 w-full rounded-lg border border-slate-200 bg-white px-4 pr-10 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                    placeholder="Search permission..."
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    placeholder="Search permission…"
                     value={permissionSearch}
                     onChange={(e) => setPermissionSearch(e.target.value)}
                   />
                 </label>
-                <button onClick={openCreate} className="inline-flex h-11 items-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-bold text-white shadow-sm hover:bg-emerald-700">
-                  <UserPlus size={17} /> Add Role
+                <button type="button" onClick={openCreate} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+                  <UserPlus size={14} /> Add Role
                 </button>
-                <button onClick={openPermissionCreate} className="inline-flex h-11 items-center gap-2 rounded-lg bg-blue-600 px-5 text-sm font-bold text-white shadow-sm hover:bg-blue-700">
-                  <KeyRound size={17} /> Add Permission
+                <button
+                  type="button"
+                  disabled={!hasChanges || saving || selectedRole?.slug === 'super_admin'}
+                  onClick={saveSelectedRole}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <CheckCircle2 size={14} />
+                  {saving ? 'Saving…' : 'Save Permissions'}
                 </button>
               </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-3 border-b border-slate-200 bg-slate-50/70 px-5 py-4 dark:border-slate-800 dark:bg-slate-950">
-              <label className="text-sm font-bold text-slate-700 dark:text-slate-200">Role</label>
-              <select
-                className="h-11 min-w-[260px] rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                value={assignRoleId}
-                onChange={(e) => selectAssignRole(e.target.value)}
-              >
-                {roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
-              </select>
-              <button onClick={() => setActiveTab('roles')} className="inline-flex h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                <Users size={16} /> Manage Roles
-              </button>
             </div>
 
             {!selectedRole ? (
@@ -702,51 +709,66 @@ export default function UsersRolesPage({ initialTab = 'assign' }) {
             ) : (
               <>
                 {selectedRole.slug === 'super_admin' && (
-                  <div className="border-b border-violet-200 bg-violet-50 px-5 py-3 text-sm font-semibold text-violet-700 dark:border-violet-900/40 dark:bg-violet-950/20 dark:text-violet-300">
+                  <div className="border-b border-emerald-200/70 bg-emerald-50/70 px-5 py-2.5 text-xs font-semibold text-emerald-800 dark:border-emerald-900/40 dark:bg-emerald-950/20 dark:text-emerald-300">
                     Super Admin has unrestricted access. Permission switches are shown for reference.
                   </div>
                 )}
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[1120px] text-left text-sm">
-                    <thead className="border-b border-slate-200 bg-white text-xs font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                  <table className="w-full min-w-[920px] text-left text-sm">
+                    <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950/50 dark:text-slate-400">
                       <tr>
-                        <th className="w-[28%] px-5 py-4">Module / Permission</th>
-                        <th className="w-[28%] px-5 py-4">Description</th>
-                        {CRUD_COLS.map((col) => <th key={col.key} className="w-[11%] px-5 py-4 text-center">{col.label}</th>)}
+                        <th className="w-[28%] px-5 py-3">Module / Permission</th>
+                        <th className="w-[32%] px-5 py-3">Description</th>
+                        {CRUD_COLS.map((col) => <th key={col.key} className="w-[10%] px-4 py-3 text-center">{col.label}</th>)}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {visibleModules.map((mod) => [
-                        <tr key={`h-${mod.key}`} className="bg-emerald-50/35 dark:bg-emerald-950/15">
-                          <td colSpan={6} className="px-5 py-3">
-                            <div className="flex items-center gap-3">
-                              <span className={clsx('grid h-8 w-8 place-items-center rounded-lg', mod.iconBg)}>
-                                <mod.Icon size={17} className={mod.color} />
-                              </span>
-                              <span className="text-sm font-extrabold uppercase tracking-wide text-emerald-900 dark:text-emerald-200">{mod.label}</span>
-                            </div>
-                          </td>
-                        </tr>,
-                        ...mod.rows.map((row, ri) => (
-                          <tr key={`r-${mod.key}-${ri}`} className="bg-white hover:bg-slate-50/70 dark:bg-slate-900 dark:hover:bg-slate-800/40">
-                            <td className="px-5 py-3.5 pl-14 font-bold text-slate-800 dark:text-slate-100">{row.label}</td>
-                            <td className="px-5 py-3.5 text-slate-500 dark:text-slate-400">{row.desc}</td>
-                            {CRUD_COLS.map((col) => {
-                              const slug = row[col.key]
-                              const canToggle = Boolean(slug) && selectedRole.slug !== 'super_admin'
-                              return (
-                                <td key={col.key} className="px-5 py-3.5 text-center">
-                                  {slug ? (
-                                    <Toggle checked={isOn(slug)} disabled={!canToggle} onChange={() => toggleSlug(slug)} />
-                                  ) : (
-                                    <Toggle checked={false} disabled />
-                                  )}
-                                </td>
-                              )
-                            })}
-                          </tr>
-                        )),
-                      ])}
+                      {visibleModules.map((mod) => {
+                        const modIds = moduleIds(mod)
+                        const allOn = modIds.length > 0 && modIds.every((id) => selectedPerms.has(id))
+                        return [
+                          <tr key={`h-${mod.key}`} className="bg-slate-50/70 dark:bg-slate-950/40">
+                            <td colSpan={6} className="px-5 py-2.5">
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-2.5">
+                                  <span className={clsx('grid h-7 w-7 place-items-center rounded-lg', mod.iconBg)}>
+                                    <mod.Icon size={15} className={mod.color} />
+                                  </span>
+                                  <span className="text-xs font-extrabold uppercase tracking-wide text-slate-800 dark:text-slate-100">{mod.label}</span>
+                                </div>
+                                {selectedRole.slug !== 'super_admin' && modIds.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleModuleAll(mod)}
+                                    className="text-[11px] font-bold text-emerald-600 hover:underline dark:text-emerald-400"
+                                  >
+                                    {allOn ? 'Clear all' : 'Allow all'}
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>,
+                          ...mod.rows.map((row, ri) => (
+                            <tr key={`r-${mod.key}-${ri}`} className="bg-white hover:bg-slate-50/60 dark:bg-slate-900 dark:hover:bg-slate-800/40">
+                              <td className="px-5 py-3 pl-12 text-sm font-semibold text-slate-800 dark:text-slate-100">{row.label}</td>
+                              <td className="px-5 py-3 text-xs text-slate-500 dark:text-slate-400">{row.desc}</td>
+                              {CRUD_COLS.map((col) => {
+                                const slug = row[col.key]
+                                const canToggle = Boolean(slug) && selectedRole.slug !== 'super_admin'
+                                return (
+                                  <td key={col.key} className="px-4 py-3 text-center">
+                                    {slug ? (
+                                      <Toggle checked={isOn(slug)} disabled={!canToggle} onChange={() => toggleSlug(slug)} />
+                                    ) : (
+                                      <span className="text-xs text-slate-300 dark:text-slate-700">—</span>
+                                    )}
+                                  </td>
+                                )
+                              })}
+                            </tr>
+                          )),
+                        ]
+                      })}
                     </tbody>
                   </table>
                 </div>

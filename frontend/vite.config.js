@@ -1,10 +1,31 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import basicSsl from '@vitejs/plugin-basic-ssl'
 import fs from 'fs'
 import http from 'http'
+import os from 'os'
 import path from 'path'
 import { fileURLToPath } from 'url'
+
+function detectLanIp() {
+  const nets = os.networkInterfaces()
+  const virtualPattern = /vmware|vmnet|virtualbox|vbox|vethernet|hyper-v|wsl|docker|bluetooth|loopback|tailscale|zerotier/i
+  const candidates = []
+
+  for (const [name, entries] of Object.entries(nets)) {
+    for (const net of entries || []) {
+      if (net.family !== 'IPv4' || net.internal || net.address.startsWith('169.254.')) continue
+      candidates.push({ name, address: net.address, isVirtual: virtualPattern.test(name) })
+    }
+  }
+
+  const real = candidates.find((c) => !c.isVirtual && /^(wi-?fi|wlan|ethernet)/i.test(c.name))
+    || candidates.find((c) => !c.isVirtual)
+    || candidates[0]
+
+  return real?.address || ''
+}
 
 const frontendDir = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(frontendDir, '..')
@@ -45,8 +66,11 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, rootDir, '')
   const certPath = path.join(frontendDir, 'cert.pem')
   const keyPath = path.join(frontendDir, 'key.pem')
-  const lanIp = env.DEV_LAN_IP?.trim() || ''
-  const hasHttps = env.DEV_HTTPS === 'true' && fs.existsSync(certPath) && fs.existsSync(keyPath)
+  const lanIp = env.DEV_LAN_IP?.trim() || detectLanIp()
+  const wantHttps = env.DEV_HTTPS === 'true'
+  const hasCertFiles = fs.existsSync(certPath) && fs.existsSync(keyPath)
+  const useBasicSsl = wantHttps && !hasCertFiles
+  const hasHttps = wantHttps
   const port = 5174
 
   return {
@@ -55,24 +79,20 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
+      ...(useBasicSsl ? [basicSsl({ name: 'attendance-dev', domains: ['localhost', '127.0.0.1', ...(lanIp ? [lanIp] : [])] })] : []),
       ...(hasHttps ? [httpToHttpsRedirectPlugin(port, lanIp)] : []),
     ],
     server: {
       host: '0.0.0.0',
       port,
       strictPort: true,
-      ...(hasHttps ? {
+      ...(hasCertFiles && wantHttps ? {
         https: {
           cert: fs.readFileSync(certPath),
           key: fs.readFileSync(keyPath),
         },
       } : {}),
-      hmr: lanIp ? {
-        host: lanIp,
-        port,
-        protocol: hasHttps ? 'wss' : 'ws',
-        clientPort: port,
-      } : {
+      hmr: {
         protocol: hasHttps ? 'wss' : 'ws',
         clientPort: port,
       },

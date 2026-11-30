@@ -216,13 +216,10 @@ class BootstrapController extends Controller
 
     private function notifications($user)
     {
-        $canViewAll = $user->hasPermission('notifications.manage');
-
         return Notification::query()
-            ->when(! $canViewAll, fn ($query) => $query
-                ->where(fn ($inner) => $inner
-                    ->whereNull('user_id')
-                    ->orWhere('user_id', $user->id)))
+            ->where(fn ($inner) => $inner
+                ->whereNull('user_id')
+                ->orWhere('user_id', $user->id))
             ->with(['user.employee'])
             ->latest()
             ->limit(20)

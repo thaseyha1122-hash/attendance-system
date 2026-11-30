@@ -308,9 +308,10 @@ function typeColor(type) {
 }
 
 const STATUS_STYLES = {
-  Pending:  'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/30 dark:text-amber-300 dark:ring-amber-900/60',
-  Approved: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:ring-emerald-900/60',
-  Rejected: 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/30 dark:text-rose-300 dark:ring-rose-900/60',
+  Pending:   'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/30 dark:text-amber-300 dark:ring-amber-900/60',
+  Approved:  'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:ring-emerald-900/60',
+  Rejected:  'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/30 dark:text-rose-300 dark:ring-rose-900/60',
+  Cancelled: 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
 }
 
 const REASON_OPTIONS = [
@@ -337,10 +338,11 @@ function StatusChoice({ value, onChange }) {
     { status: 'Pending', Icon: Clock, tone: 'amber' },
     { status: 'Approved', Icon: Check, tone: 'emerald' },
     { status: 'Rejected', Icon: XCircle, tone: 'rose' },
+    { status: 'Cancelled', Icon: X, tone: 'slate' },
   ]
 
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {options.map(({ status, Icon, tone }) => {
         const selected = value === status
         return (
@@ -353,6 +355,7 @@ function StatusChoice({ value, onChange }) {
               selected && tone === 'emerald' && 'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-2xs dark:border-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-300',
               selected && tone === 'rose' && 'border-rose-500 bg-rose-50 text-rose-700 shadow-2xs dark:border-rose-600 dark:bg-rose-950/30 dark:text-rose-300',
               selected && tone === 'amber' && 'border-amber-500 bg-amber-50 text-amber-700 shadow-2xs dark:border-amber-600 dark:bg-amber-950/30 dark:text-amber-300',
+              selected && tone === 'slate' && 'border-slate-400 bg-slate-100 text-slate-800 shadow-2xs dark:border-slate-500 dark:bg-slate-800 dark:text-slate-100',
               !selected && 'border-slate-200 bg-slate-50/70 text-slate-600 hover:border-slate-300 hover:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300',
             )}
           >
@@ -360,6 +363,7 @@ function StatusChoice({ value, onChange }) {
               selected && tone === 'emerald' && 'text-emerald-600 dark:text-emerald-400',
               selected && tone === 'rose' && 'text-rose-600 dark:text-rose-400',
               selected && tone === 'amber' && 'text-amber-600 dark:text-amber-400',
+              selected && tone === 'slate' && 'text-slate-600 dark:text-slate-300',
               !selected && 'text-slate-400',
             )} />
             <span>{status}</span>
@@ -395,6 +399,9 @@ export default function PermissionRequestsPage({ user, pendingRequestType, onCle
   const [statusConfirm, setStatusConfirm]   = useState(null)
   const [statusReason, setStatusReason]     = useState('')
   const [statusSubmitting, setStatusSubmitting] = useState(false)
+  const [cancelConfirm, setCancelConfirm]   = useState(null)
+  const [cancelReason, setCancelReason]     = useState('')
+  const [cancelSubmitting, setCancelSubmitting] = useState(false)
   const [form, setForm]               = useState(() => newRequestForm('Late Check In'))
   const [replacementOptions, setReplacementOptions] = useState([])
   const [permissionTypes, setPermissionTypes]       = useState(() => normalizePermissionTypes())
@@ -619,15 +626,33 @@ export default function PermissionRequestsPage({ user, pendingRequestType, onCle
     }
   }
 
-  const deleteRequest = async (req) => {
-    if (!window.confirm(`Cancel request ${req.id}?`)) return
+  const deleteRequest = (req) => {
+    setCancelConfirm(req)
+    setCancelReason('')
+  }
+
+  const confirmCancelRequest = async () => {
+    if (!cancelConfirm || cancelSubmitting) return
+    const reason = cancelReason.trim()
+    if (!reason) {
+      notify('Please enter the reason for cancelling this request.', false)
+      return
+    }
+    setCancelSubmitting(true)
     try {
-      await permissionRequestService.remove(req.dbId)
-      if (selected?.dbId === req.dbId) { setSelected(null); setShowMobileDetail(false) }
-      notify('Request cancelled.')
+      await permissionRequestService.cancel(cancelConfirm.dbId, reason)
+      if (selected?.dbId === cancelConfirm.dbId) {
+        setSelected(null)
+        setShowMobileDetail(false)
+      }
+      setCancelConfirm(null)
+      setCancelReason('')
+      notify('Request status changed to Cancelled.')
       await load()
     } catch (err) {
       notify(apiError(err), false)
+    } finally {
+      setCancelSubmitting(false)
     }
   }
 
@@ -704,7 +729,7 @@ export default function PermissionRequestsPage({ user, pendingRequestType, onCle
           {/* Tab bar + primary actions */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-2 dark:border-slate-800">
             <div className="flex flex-wrap gap-1">
-              {['All', 'Pending', 'Approved', 'Rejected'].map((tab) => {
+              {['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'].map((tab) => {
                 const tabCount = tab === 'All' ? requests.length : requests.filter((r) => r.status === tab).length
                 return (
                   <button
@@ -1013,7 +1038,7 @@ export default function PermissionRequestsPage({ user, pendingRequestType, onCle
         </div>
       )}
 
-      <div className="md:hidden">
+      <div className="pb-24 md:hidden">
         {/* Mobile detail overlay */}
         {showMobileDetail && selected && (
           <MobileDetailSheet
@@ -1034,47 +1059,104 @@ export default function PermissionRequestsPage({ user, pendingRequestType, onCle
           <TypePickerSheet onClose={() => setShowTypePicker(false)} onPick={openForm} />
         )}
 
-        {/* Mobile header */}
-        <div className="flex items-center justify-between pb-4">
-          <h2 className="text-xl font-bold text-slate-950 dark:text-white">Requests</h2>
-          <button type="button" className="relative rounded-full p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
-            <Bell size={20} />
-            {stats.totalPending > 0 && (
-              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500" />
+        {/* Mobile search + action bar */}
+        <div className="mb-3 flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search requests…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-sm text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                <X size={14} />
+              </button>
             )}
-          </button>
+          </div>
+          {canSubmit && (
+            <button
+              type="button"
+              onClick={() => openForm(defaultType())}
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-bold text-white transition active:scale-95"
+            >
+              <Plus size={15} />
+              New
+            </button>
+          )}
         </div>
 
-        {/* My Requests — shown directly, no tab switching */}
+        {/* Type filter */}
+        <div className="mb-3">
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none transition focus:border-emerald-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+          >
+            <option value="">All Request Types</option>
+            {PERMISSION_REQUEST_TYPES.map((t) => <option key={t.id} value={t.id}>{t.id}</option>)}
+          </select>
+        </div>
+
+        {/* Status filter pills */}
         <div className="space-y-4">
-          {/* Status filter pills */}
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {['All', 'Pending', 'Approved', 'Rejected'].map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setStatusTab(s)}
-                className={clsx(
-                  'shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition',
-                  statusTab === s
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
-                )}
-              >
-                {s}
-              </button>
-            ))}
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'].map((s) => {
+              const count = s === 'All' ? requests.length : requests.filter((r) => r.status === s).length
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setStatusTab(s)}
+                  className={clsx(
+                    'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition',
+                    statusTab === s
+                      ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20'
+                      : 'border border-slate-200/80 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300',
+                  )}
+                >
+                  <span>{s}</span>
+                  <span className={clsx(
+                    'rounded-full px-1.5 py-0.2 text-[10px] font-extrabold',
+                    statusTab === s ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+                  )}>
+                    {count}
+                  </span>
+                </button>
+              )
+            })}
           </div>
 
           {/* Grouped list */}
-          {loading && <p className="py-8 text-center text-sm text-slate-400">Loading…</p>}
+          {loading && (
+            <div className="rounded-2xl border border-slate-200/80 bg-white py-10 text-center text-sm text-slate-400 dark:border-slate-800 dark:bg-slate-900">
+              Loading requests…
+            </div>
+          )}
           {!loading && filtered.length === 0 && (
-            <p className="py-10 text-center text-sm text-slate-400">No requests found.</p>
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white/60 py-10 text-center dark:border-slate-800 dark:bg-slate-900/40">
+              <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">No requests found.</p>
+              {canSubmit && (
+                <button
+                  type="button"
+                  onClick={() => openForm(defaultType())}
+                  className="mt-2 text-xs font-bold text-emerald-600 hover:underline dark:text-emerald-400"
+                >
+                  + Create a new request
+                </button>
+              )}
+            </div>
           )}
           {groupByMonth(filtered).map(([month, reqs]) => (
             <div key={month}>
-              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">{month}</p>
-              <div className="space-y-2">
+              <p className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{month}</p>
+              <div className="space-y-2.5">
                 {reqs.map((req) => (
                   <MobileRequestRow key={req.dbId} req={req} showEmployee={canViewAll} onPress={() => selectRow(req)} />
                 ))}
@@ -1082,18 +1164,6 @@ export default function PermissionRequestsPage({ user, pendingRequestType, onCle
             </div>
           ))}
         </div>
-
-        {/* Mobile FAB */}
-        {canSubmit && (
-          <button
-            type="button"
-            onClick={() => openForm(defaultType())}
-            className="fixed bottom-24 right-5 z-30 grid h-14 w-14 place-items-center rounded-full bg-emerald-600 text-white shadow-xl shadow-emerald-900/25 transition active:scale-95"
-            aria-label="New request"
-          >
-            <Plus size={24} />
-          </button>
-        )}
       </div>
 
       {/* ── Mobile-only form overlay ─────────────────────────────────────── */}
@@ -1250,11 +1320,94 @@ export default function PermissionRequestsPage({ user, pendingRequestType, onCle
           </div>
         </div>
       )}
+      {cancelConfirm && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center overflow-y-auto bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => { if (!cancelSubmitting) { setCancelConfirm(null); setCancelReason('') } }}
+        >
+          <div
+            className="w-full max-w-md overflow-hidden rounded-t-3xl border border-slate-200/80 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-rose-100 bg-rose-50/70 px-5 py-4 dark:border-rose-950/50 dark:bg-rose-950/30">
+              <div className="flex items-center gap-3">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-600 text-white shadow-sm shadow-rose-600/25">
+                  <XCircle size={20} />
+                </div>
+                <div>
+                  <h4 className="text-base font-extrabold tracking-tight text-slate-950 dark:text-white">
+                    Cancel Request {cancelConfirm.id}
+                  </h4>
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Provide a reason to change this request status to Cancelled
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={cancelSubmitting}
+                onClick={() => { setCancelConfirm(null); setCancelReason('') }}
+                className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-white/80 hover:text-slate-700 dark:hover:bg-slate-800"
+                aria-label="Close"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="space-y-4 p-5">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                    {cancelConfirm.employeeName || 'My Request'}
+                  </span>
+                  <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700">
+                    {cancelConfirm.type}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {cancelConfirm.dateRange} · {cancelConfirm.duration}
+                </p>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  Reason for Cancellation <span className="text-rose-500">*</span>
+                </label>
+                <textarea
+                  rows={3}
+                  autoFocus
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="Explain why you are cancelling this request..."
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-rose-500 focus:bg-white focus:ring-2 focus:ring-rose-500/20 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100 dark:focus:border-rose-500 dark:focus:bg-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 border-t border-slate-100 px-5 py-4 dark:border-slate-800">
+              <button
+                type="button"
+                disabled={cancelSubmitting}
+                onClick={() => { setCancelConfirm(null); setCancelReason('') }}
+                className="h-11 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                Keep Request
+              </button>
+              <button
+                type="button"
+                onClick={confirmCancelRequest}
+                disabled={cancelSubmitting || !cancelReason.trim()}
+                className="h-11 rounded-xl bg-rose-600 text-sm font-bold text-white shadow-md shadow-rose-600/20 transition hover:bg-rose-700 disabled:opacity-50"
+              >
+                {cancelSubmitting ? 'Cancelling…' : 'Confirm Cancel'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
-
-// ─── Desktop: inline form view ───────────────────────────────────────────────
 
 function DesktopFormView({ form, setForm, replacementOptions, permissionTypes = [], requests = [], employeeId, editingId, isEdit, canManageStatus, submitting, onClose, onSubmit }) {
   const totalDays = calcDays(form.date, form.dateEnd)
@@ -1656,24 +1809,28 @@ function MobileRequestRow({ req, showEmployee, onPress }) {
     <button
       type="button"
       onClick={onPress}
-      className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left shadow-sm transition active:scale-[0.99] dark:border-slate-800 dark:bg-slate-900"
+      className="flex w-full items-center gap-3 rounded-xl border border-slate-200/90 bg-white px-3.5 py-3 text-left transition active:scale-[0.99] dark:border-slate-800 dark:bg-slate-900"
     >
       <div className={clsx('grid h-10 w-10 shrink-0 place-items-center rounded-xl', tc.bg, tc.text)}>
         <Icon size={18} />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{req.type}</p>
+        <div className="flex items-start justify-between gap-2">
+          <p className="break-words text-sm font-bold leading-snug text-slate-900 dark:text-white">{req.type}</p>
           <StatusBadge status={req.status} />
         </div>
-        {showEmployee && <p className="truncate text-xs font-medium text-slate-500">{req.employeeName}</p>}
-        <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-400">
+        {showEmployee && (
+          <p className="mt-0.5 break-words text-xs font-medium text-slate-600 dark:text-slate-300">
+            {req.employeeName}
+          </p>
+        )}
+        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-400">
           <span>{req.dateRange}</span>
           <span>·</span>
           <span>{req.duration}</span>
         </div>
       </div>
-      <ChevronRight size={14} className="shrink-0 text-slate-300 dark:text-slate-600" />
+      <ChevronRight size={15} className="shrink-0 text-slate-300 dark:text-slate-600" />
     </button>
   )
 }
@@ -1847,17 +2004,18 @@ function MobileDetailSheet({ req, canApprove, canViewAll, canSubmit, employeeId,
 function ApprovalStep({ step, label, reviewer, status }) {
   const isApproved = status === 'Approved'
   const isRejected = status === 'Rejected'
+  const isCancelled = status === 'Cancelled'
   return (
     <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950">
-      <div className={clsx('grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold', isApproved ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400' : isRejected ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400' : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-400')}>
+      <div className={clsx('grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold', isApproved ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400' : isRejected ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400' : isCancelled ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300' : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-400')}>
         {step}
       </div>
       <div className="flex-1">
         <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">{label}</p>
         {reviewer && <p className="text-[11px] text-slate-400">{reviewer}</p>}
       </div>
-      <span className={clsx('text-[11px] font-bold', isApproved ? 'text-emerald-600 dark:text-emerald-400' : isRejected ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400')}>
-        {isApproved ? 'Approved' : isRejected ? 'Rejected' : 'Pending'}
+      <span className={clsx('text-[11px] font-bold', isApproved ? 'text-emerald-600 dark:text-emerald-400' : isRejected ? 'text-rose-600 dark:text-rose-400' : isCancelled ? 'text-slate-500 dark:text-slate-400' : 'text-amber-600 dark:text-amber-400')}>
+        {isApproved ? 'Approved' : isRejected ? 'Rejected' : isCancelled ? 'Cancelled' : 'Pending'}
       </span>
     </div>
   )
@@ -1922,30 +2080,32 @@ function RequestPermissionFormModal({ form, setForm, replacementOptions, permiss
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-50 dark:bg-slate-950">
       <form className="mx-auto flex min-h-full w-full max-w-3xl flex-col" onSubmit={confirmSubmit}>
-        <div className="sticky top-0 z-20 bg-white/95 px-4 py-3 shadow-sm backdrop-blur dark:bg-slate-950/95 sm:px-8">
+        <div className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 sm:px-8">
           <div className="grid grid-cols-[36px_1fr_36px] items-center">
-            <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40">
-              <ChevronRight size={22} className="rotate-180" />
+            <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-xl text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+              <ChevronRight size={20} className="rotate-180" />
             </button>
             <div className="text-center">
-              <h3 className="text-xl font-black text-slate-950 dark:text-white">{isEdit ? 'Edit Request' : 'New Request'}</h3>
+              <h3 className="text-base font-bold text-slate-950 dark:text-white">{isEdit ? 'Edit Request' : 'New Request'}</h3>
             </div>
             <span />
           </div>
         </div>
 
-        <div className="flex-1 space-y-5 px-4 py-5 pb-28 sm:px-8">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xl shadow-slate-200/60 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none sm:p-6">
-            <div className="space-y-5">
-              <PermissionTypePicker
-                permissionTypes={permissionTypes}
-                value={form.type}
-                onChange={setType}
-                requests={requests}
-                employeeId={employeeId}
-                requestDate={form.date}
-                editingId={editingId}
-              />
+        <div className="flex-1 px-4 py-4 pb-24 sm:px-8">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+            <div className="space-y-3.5">
+              <FormField label="Request Type *">
+                <PermissionTypePicker
+                  permissionTypes={permissionTypes}
+                  value={form.type}
+                  onChange={setType}
+                  requests={requests}
+                  employeeId={employeeId}
+                  requestDate={form.date}
+                  editingId={editingId}
+                />
+              </FormField>
 
               {selectedType && (
                 <PermissionAllowanceNotice type={selectedType} allowance={allowance} />
@@ -2030,16 +2190,25 @@ function RequestPermissionFormModal({ form, setForm, replacementOptions, permiss
 
               {!singleTimeRequest && !dateOnlyRequest && (
               <div>
-                <FieldLabel text="Request Duration" required />
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Request Duration *</label>
+                <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
                   {durationOptionsForType(form.type, durationControl).map((item) => {
                     const DIcon = item.icon
                     const selected = form.durationType === item.id
                     return (
-                      <button key={item.id} type="button" onClick={() => setDurationType(item.id)} className={clsx('flex min-h-16 items-center gap-3 rounded-xl border px-4 text-left transition duration-200', selected ? 'border-emerald-500 bg-emerald-50 shadow-sm shadow-emerald-100 dark:border-emerald-600 dark:bg-emerald-950/30 dark:shadow-none' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-950')}>
-                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300"><DIcon size={19} /></span>
-                        <span className="min-w-0 flex-1 text-sm font-bold text-slate-900 dark:text-white">{item.label}</span>
-                        <span className={clsx('grid h-6 w-6 shrink-0 place-items-center rounded-full border-2', selected ? 'border-emerald-600' : 'border-slate-300 dark:border-slate-600')}>{selected && <span className="h-3 w-3 rounded-full bg-emerald-600" />}</span>
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setDurationType(item.id)}
+                        className={clsx(
+                          'flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition',
+                          selected
+                            ? 'bg-white text-emerald-700 shadow-xs dark:bg-slate-900 dark:text-emerald-400'
+                            : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
+                        )}
+                      >
+                        <DIcon size={13} />
+                        <span className="truncate">{item.label}</span>
                       </button>
                     )
                   })}
@@ -2047,54 +2216,52 @@ function RequestPermissionFormModal({ form, setForm, replacementOptions, permiss
               </div>
               )}
 
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/20">
+              <div className="space-y-3.5">
                 {dateOnlyRequest && (
-                  <div className="space-y-4">
-                    <FormField label="Date *"><input type="date" className={mobileDateCls} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value, dateEnd: e.target.value, durationType: 'single_day', time: '', timeTo: '' }))} required /></FormField>
+                  <div className="space-y-3.5">
+                    <FormField label="Date *"><IconPickerInput type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value, dateEnd: e.target.value, durationType: 'single_day', time: '', timeTo: '' }))} required /></FormField>
                   </div>
                 )}
 
                 {!dateOnlyRequest && form.durationType === 'single_day' && (
-                  <div className="space-y-4">
-                    <FormField label="Date *"><input type="date" className={mobileDateCls} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value, dateEnd: e.target.value }))} required /></FormField>
-                    <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-3.5">
+                    <FormField label="Date *"><IconPickerInput type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value, dateEnd: e.target.value }))} required /></FormField>
+                    <div className="grid grid-cols-2 gap-2.5">
                       {['Full Day', 'Half Day'].map((part) => (
-                        <button key={part} type="button" onClick={() => setForm((f) => ({ ...f, dayPart: part, time: part === 'Half Day' ? (f.time || '') : '' }))} className={clsx('h-12 rounded-xl border text-sm font-bold transition', form.dayPart === part ? 'border-emerald-500 bg-white text-emerald-700 shadow-sm' : 'border-slate-200 bg-white/70 text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300')}>{part}</button>
+                        <button key={part} type="button" onClick={() => setForm((f) => ({ ...f, dayPart: part, time: part === 'Half Day' ? (f.time || '') : '' }))} className={clsx('h-10 rounded-xl border text-xs font-bold transition', form.dayPart === part ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:border-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-300' : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300')}>{part}</button>
                       ))}
                     </div>
                     {form.dayPart === 'Half Day' && (
-                      <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/60 dark:bg-amber-950/20">
-                        <FormField label="Go To Work Time *">
-                          <input type="time" className={mobileDateCls} value={form.time || ''} onChange={(e) => setForm((f) => ({ ...f, time: e.target.value, timeTo: '' }))} required />
-                        </FormField>
-                      </div>
+                      <FormField label="Go To Work Time *">
+                        <IconPickerInput type="time" value={form.time || ''} onChange={(e) => setForm((f) => ({ ...f, time: e.target.value, timeTo: '' }))} required />
+                      </FormField>
                     )}
                   </div>
                 )}
 
                 {!dateOnlyRequest && form.durationType === 'multiple_day' && (
-                  <div className="space-y-4">
+                  <div className="space-y-3.5">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <FormField label="Leave Start Date *"><input type="date" className={mobileDateCls} value={form.date} onChange={(e) => setForm((f) => { const dateEnd = f.dateEnd && f.dateEnd < e.target.value ? '' : f.dateEnd; return { ...f, date: e.target.value, dateEnd, returnDate: f.returnDate && dateEnd && f.returnDate > dateEnd ? f.returnDate : '' } })} required /></FormField>
-                      <FormField label="Leave End Date *"><input type="date" className={mobileDateCls} value={form.dateEnd} min={form.date} onChange={(e) => setForm((f) => ({ ...f, dateEnd: e.target.value, returnDate: f.returnDate && f.returnDate > e.target.value ? f.returnDate : '' }))} required /></FormField>
+                      <FormField label="Leave Start Date *"><IconPickerInput type="date" value={form.date} onChange={(e) => setForm((f) => { const dateEnd = f.dateEnd && f.dateEnd < e.target.value ? '' : f.dateEnd; return { ...f, date: e.target.value, dateEnd, returnDate: f.returnDate && dateEnd && f.returnDate > dateEnd ? f.returnDate : '' } })} required /></FormField>
+                      <FormField label="Leave End Date *"><IconPickerInput type="date" value={form.dateEnd} min={form.date} onChange={(e) => setForm((f) => ({ ...f, dateEnd: e.target.value, returnDate: f.returnDate && f.returnDate > e.target.value ? f.returnDate : '' }))} required /></FormField>
                     </div>
-                    <FormField label="Expected Return Date *"><input type="date" className={mobileDateCls} value={form.returnDate || ''} min={nextDate(form.dateEnd)} onChange={(e) => setForm((f) => ({ ...f, returnDate: e.target.value }))} required /></FormField>
+                    <FormField label="Expected Return Date *"><IconPickerInput type="date" value={form.returnDate || ''} min={nextDate(form.dateEnd)} onChange={(e) => setForm((f) => ({ ...f, returnDate: e.target.value }))} required /></FormField>
                     <ReadOnlyTotal label="Total Days" value={totalDays} suffix="Day(s)" />
                   </div>
                 )}
 
                 {!dateOnlyRequest && form.durationType === 'hours' && (
-                  <div className="space-y-4">
-                    <FormField label="Date *"><input type="date" className={mobileDateCls} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value, dateEnd: e.target.value }))} required /></FormField>
+                  <div className="space-y-3.5">
+                    <FormField label="Date *"><IconPickerInput type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value, dateEnd: e.target.value }))} required /></FormField>
                     {singleTimeRequest ? (
                       <FormField label={`${form.type === 'Late Check In' ? 'Requested Check-In' : 'Requested Check-Out'} Time *`}>
-                        <input type="time" className={mobileDateCls} value={form.time || ''} onChange={(e) => setForm((f) => ({ ...f, time: e.target.value, timeTo: '' }))} required />
+                        <IconPickerInput type="time" value={form.time || ''} onChange={(e) => setForm((f) => ({ ...f, time: e.target.value, timeTo: '' }))} required />
                       </FormField>
                     ) : (
                       <>
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <FormField label="Start Time *"><input type="time" className={mobileDateCls} value={form.time || ''} onChange={(e) => setForm((f) => ({ ...f, time: e.target.value }))} required /></FormField>
-                          <FormField label="End Time *"><input type="time" className={mobileDateCls} value={form.timeTo || ''} onChange={(e) => setForm((f) => ({ ...f, timeTo: e.target.value }))} required /></FormField>
+                          <FormField label="Start Time *"><IconPickerInput type="time" value={form.time || ''} onChange={(e) => setForm((f) => ({ ...f, time: e.target.value }))} required /></FormField>
+                          <FormField label="End Time *"><IconPickerInput type="time" value={form.timeTo || ''} onChange={(e) => setForm((f) => ({ ...f, timeTo: e.target.value }))} required /></FormField>
                         </div>
                         <ReadOnlyTotal label="Total Hours" value={totalHours} suffix="Hour(s)" invalid={form.time && form.timeTo && totalHours <= 0} />
                       </>
@@ -2104,8 +2271,8 @@ function RequestPermissionFormModal({ form, setForm, replacementOptions, permiss
               </div>
 
               <FormField label="Reason *">
-                <textarea className="min-h-28 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white" placeholder="Write reason..." value={form.reason || ''} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} maxLength={500} required />
-                <p className="mt-1 text-right text-xs font-medium text-slate-500">{(form.reason || '').length}/500</p>
+                <textarea className="min-h-24 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white" placeholder="Enter your reason..." value={form.reason || ''} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} maxLength={500} required />
+                <p className="mt-1 text-right text-[11px] font-medium text-slate-400">{(form.reason || '').length}/500</p>
               </FormField>
 
               {isEdit && canManageStatus && (
@@ -2135,9 +2302,9 @@ function RequestPermissionFormModal({ form, setForm, replacementOptions, permiss
           </div>
         </div>
 
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 px-4 py-4 shadow-[0_-12px_28px_rgba(15,23,42,0.08)] backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
           <div className="mx-auto max-w-3xl">
-            <button type="submit" className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-black text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-700 disabled:opacity-60" disabled={submitting}><Send size={19} />{submitting ? (isEdit ? 'Saving...' : 'Submitting...') : (isEdit ? 'Save Changes' : 'Submit Request')}</button>
+            <button type="submit" className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60" disabled={submitting}><Send size={16} />{submitting ? (isEdit ? 'Saving…' : 'Submitting…') : (isEdit ? 'Save Changes' : 'Submit Request')}</button>
           </div>
         </div>
 
@@ -2484,6 +2651,22 @@ function FilterSelect({ label, value, onChange, children }) {
   )
 }
 
+function IconPickerInput({ type = 'date', className, ...props }) {
+  const Icon = type === 'time' ? Clock : CalendarDays
+  return (
+    <div className="flex h-11 w-full items-center overflow-hidden rounded-xl border border-slate-200 bg-white transition focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950">
+      <span className="grid h-full shrink-0 place-items-center pl-3 text-slate-400">
+        <Icon size={15} />
+      </span>
+      <input
+        type={type}
+        className={clsx('h-full min-w-0 flex-1 bg-transparent px-2.5 text-sm font-medium text-slate-900 outline-none dark:text-white', className)}
+        {...props}
+      />
+    </div>
+  )
+}
+
 function FormField({ label, children }) {
   return (
     <div>
@@ -2495,6 +2678,6 @@ function FormField({ label, children }) {
 
 const filterInputCls = 'h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white'
 const fieldCls = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white'
-const mobileInputCls = 'h-14 w-full rounded-xl border border-slate-200 bg-white pl-12 pr-4 text-base font-semibold text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white'
+const mobileInputCls = 'h-11 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm font-medium text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white'
 const desktopDateCls = 'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white'
-const mobileDateCls = 'h-14 w-full rounded-xl border border-slate-200 bg-white px-4 text-base font-semibold text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white'
+const mobileDateCls = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white'

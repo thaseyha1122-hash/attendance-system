@@ -1,8 +1,52 @@
 import {
-  Award, CheckCircle2, Clock3, Heart, QrCode, Shield,
+  Award, CheckCircle2, Clock3, Heart, Shield,
   Sparkles, Star, TrendingUp, Trophy, Users,
 } from 'lucide-react'
 import clsx from 'clsx'
+
+const PREVIEW_QR_MATRIX = [
+  '111111101010101111111',
+  '100000100110101000001',
+  '101110101101001011101',
+  '101110100101101011101',
+  '101110101011001011101',
+  '100000101100101000001',
+  '111111101010101111111',
+  '000000001101000000000',
+  '101101110110110110101',
+  '010110001001011001010',
+  '110011110110101110110',
+  '001101001101000101001',
+  '101011101011110110111',
+  '000000001010010010010',
+  '111111101101101011101',
+  '100000100110010100110',
+  '101110101011101110101',
+  '101110100100110001011',
+  '101110101101011101100',
+  '100000101010100110011',
+  '111111100110111011010',
+]
+
+function PreviewQrSvg() {
+  return (
+    <svg
+      viewBox="0 0 21 21"
+      className="h-14 w-14 block"
+      shapeRendering="crispEdges"
+      aria-label="Verification QR preview"
+    >
+      <rect width="21" height="21" fill="#ffffff" />
+      {PREVIEW_QR_MATRIX.map((row, y) =>
+        row.split('').map((cell, x) =>
+          cell === '1' ? (
+            <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill="#0f172a" />
+          ) : null
+        )
+      )}
+    </svg>
+  )
+}
 
 export const BADGE_ICONS = {
   trophy: Trophy,
@@ -233,13 +277,16 @@ export default function CertificateCanvas({
             </div>
 
             {config.show_qr !== false && !compact && (
-              qrSvg ? (
-                <img src={qrSvg} alt="Verify QR" className="h-12 w-12 shrink-0 rounded border border-slate-200 bg-white p-0.5" />
-              ) : (
-                <div className="grid h-12 w-12 shrink-0 place-items-center rounded border border-slate-200 bg-white text-slate-700">
-                  <QrCode size={34} />
-                </div>
-              )
+              <div className="flex shrink-0 flex-col items-center rounded-lg border border-slate-200/90 bg-white p-1.5 shadow-2xs">
+                {qrSvg ? (
+                  <img src={qrSvg} alt="Verify QR" className="h-14 w-14 block rounded-xs" />
+                ) : (
+                  <PreviewQrSvg />
+                )}
+                <span className="mt-1 text-[7px] font-bold uppercase tracking-wider text-slate-400">
+                  Scan to verify
+                </span>
+              </div>
             )}
           </div>
         </div>
@@ -330,7 +377,9 @@ export function openCertificatePrintWindow(certificate) {
         .sig-line { width: 150px; border-top: 1px solid #64748b; padding-top: 4px; }
         .sig-name { font-size: 12px; font-weight: 700; color: #0f172a; margin: 0; }
         .sig-pos { font-size: 10px; color: #64748b; margin: 2px 0 0; }
-        .qr { width: 54px; height: 54px; border: 1px solid #e2e8f0; background: #fff; padding: 2px; }
+        .qr-box { display: flex; flex-direction: column; align-items: center; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; padding: 5px; }
+        .qr { width: 58px; height: 58px; display: block; }
+        .qr-label { font-size: 7px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin: 3px 0 0; }
       </style>
     </head>
     <body>
@@ -358,7 +407,7 @@ export function openCertificatePrintWindow(certificate) {
                 <p class="sig-pos">${esc(cfg.approved_by_position || 'Authorized Signatory')}</p>
               </div>
             </div>
-            ${cfg.show_qr !== false && snapshot.qr_svg ? `<img class="qr" src="${snapshot.qr_svg}" alt="QR" />` : ''}
+            ${cfg.show_qr !== false && snapshot.qr_svg ? `<div class="qr-box"><img class="qr" src="${snapshot.qr_svg}" alt="QR" /><p class="qr-label">Scan to verify</p></div>` : ''}
           </div>
         </div>
       </div>

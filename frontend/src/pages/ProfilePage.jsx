@@ -76,14 +76,14 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
             </div>
 
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <h4 className="truncate text-base font-bold text-slate-950 dark:text-white">{fullName}</h4>
-                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              <div className="flex flex-wrap items-center gap-2">
+                <h4 className="break-words text-lg font-bold leading-snug text-slate-950 dark:text-white">{fullName}</h4>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                   {titleCase(employee?.status || "active")}
                 </span>
               </div>
-              <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] text-slate-500 dark:text-slate-400">
                 <button type="button" onClick={copyCode} className="inline-flex items-center gap-1 font-mono font-medium hover:text-slate-800 dark:hover:text-slate-200">
                   {employee?.employee_code || "-"}
                   <Copy size={11} />
@@ -91,7 +91,7 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
                 {employee?.position?.name && (
                   <>
                     <span>·</span>
-                    <span className="truncate">{employee.position.name}</span>
+                    <span className="break-words">{employee.position.name}</span>
                   </>
                 )}
               </div>
@@ -119,8 +119,8 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
             { label: "Half Day", value: halfDayCount,  color: "text-sky-600"   },
           ].map((s) => (
             <div key={s.label} className="px-1 text-center">
-              <p className={clsx("text-base font-bold tabular-nums", s.color)}>{s.value}</p>
-              <p className="mt-0.5 text-[11px] text-slate-400">{s.label}</p>
+              <p className={clsx("text-lg font-bold tabular-nums", s.color)}>{s.value}</p>
+              <p className="mt-0.5 text-xs text-slate-400">{s.label}</p>
             </div>
           ))}
         </div>
@@ -128,7 +128,7 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
         {/* Personal Information */}
         <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
           <div className="border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
-            <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200">Personal Information</h4>
+            <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">Personal Information</h4>
           </div>
           <div className="divide-y divide-slate-100 px-4 dark:divide-slate-800">
             {[
@@ -138,9 +138,9 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
               { label: "Join Date", value: formatDate(employee?.hire_date) || "-" },
               { label: "Address", value: employee?.address || "-" },
             ].map((item) => (
-              <div key={item.label} className="flex items-center justify-between gap-3 py-2.5">
-                <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{item.label}</span>
-                <span className="truncate text-right text-xs font-semibold text-slate-900 dark:text-slate-100">{item.value}</span>
+              <div key={item.label} className="flex items-start justify-between gap-4 py-3">
+                <span className="shrink-0 text-[13px] text-slate-500 dark:text-slate-400">{item.label}</span>
+                <span className="min-w-0 break-words text-right text-sm font-semibold leading-relaxed text-slate-900 dark:text-slate-100">{item.value}</span>
               </div>
             ))}
           </div>
@@ -149,7 +149,7 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
         {/* Work Information */}
         <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
           <div className="border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
-            <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200">Work Information</h4>
+            <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">Work Information</h4>
           </div>
           <div className="divide-y divide-slate-100 px-4 dark:divide-slate-800">
             {[
@@ -158,9 +158,9 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
               { label: "Branch", value: employee?.branch?.name || "-" },
               { label: "Employment Type", value: titleCase(employee?.employment_type) || "-" },
             ].map((item) => (
-              <div key={item.label} className="flex items-center justify-between gap-3 py-2.5">
-                <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{item.label}</span>
-                <span className="truncate text-right text-xs font-semibold text-slate-900 dark:text-slate-100">{item.value}</span>
+              <div key={item.label} className="flex items-start justify-between gap-4 py-3">
+                <span className="shrink-0 text-[13px] text-slate-500 dark:text-slate-400">{item.label}</span>
+                <span className="min-w-0 break-words text-right text-sm font-semibold leading-relaxed text-slate-900 dark:text-slate-100">{item.value}</span>
               </div>
             ))}
           </div>
@@ -169,7 +169,7 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
         {/* Account Information */}
         <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
           <div className="border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
-            <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200">Account Information</h4>
+            <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">Account Information</h4>
           </div>
           <div className="divide-y divide-slate-100 px-4 dark:divide-slate-800">
             {[
@@ -178,9 +178,9 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
               { label: "Account Status", value: titleCase(user.status || employee?.status || "active") },
               { label: "Employee ID", value: employee?.employee_code || "-" },
             ].map((item) => (
-              <div key={item.label} className="flex items-center justify-between gap-3 py-2.5">
-                <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{item.label}</span>
-                <span className="truncate text-right text-xs font-semibold text-slate-900 dark:text-slate-100">{item.value}</span>
+              <div key={item.label} className="flex items-start justify-between gap-4 py-3">
+                <span className="shrink-0 text-[13px] text-slate-500 dark:text-slate-400">{item.label}</span>
+                <span className="min-w-0 break-words text-right text-sm font-semibold leading-relaxed text-slate-900 dark:text-slate-100">{item.value}</span>
               </div>
             ))}
           </div>
@@ -242,7 +242,7 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
               </div>
               <div className="min-w-0 pb-1 pt-16 sm:pt-0">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <h3 className="truncate text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">{fullName}</h3>
+                  <h3 className="break-words text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">{fullName}</h3>
                   <StatusPill status={titleCase(employee?.status || user.status || 'active')} />
                 </div>
                 <p className="mt-0.5 text-sm font-medium text-slate-500 dark:text-slate-400">{employee?.position?.name || roleName}</p>
@@ -366,7 +366,7 @@ function MobileDetail({ label, value }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="text-slate-500 dark:text-slate-400">{label}</span>
-      <span className="truncate font-semibold text-slate-800 dark:text-slate-200">{value || '–'}</span>
+      <span className="min-w-0 break-words font-semibold text-slate-800 dark:text-slate-200">{value || '–'}</span>
     </div>
   )
 }
@@ -436,6 +436,7 @@ function EditProfileModal({ user, employee, onClose, onSaved }) {
   const [photoFile, setPhotoFile]       = useState(null)
   const [form, setForm] = useState({
     full_name: employeeFullName(employee, user.name),
+    email:     user.email || '',
     phone:      employee?.phone      || '',
     telegram_chat_id: employee?.telegram_chat_id || '',
     address:    employee?.address    || '',
@@ -498,6 +499,7 @@ function EditProfileModal({ user, employee, onClose, onSaved }) {
       const fd = new FormData()
       if (photoFile) fd.append('photo', photoFile)
       if (form.full_name.trim()) fd.append('full_name', form.full_name.trim())
+      fd.append('email', form.email.trim())
       fd.append('phone', form.phone.trim())
       fd.append('telegram_chat_id', form.telegram_chat_id.trim())
       fd.append('address', form.address.trim())
@@ -608,7 +610,7 @@ function EditProfileModal({ user, employee, onClose, onSaved }) {
               <FormCard title="Personal Information" icon={UserRound}>
                 <EditField icon={UserRound} label="Full Name" value={form.full_name} onChange={set('full_name')} placeholder="Your full name" />
                 <EditField icon={Phone} label="Phone Number" value={form.phone} onChange={set('phone')} placeholder="+855 xx xxx xxx" type="tel" />
-                <EditField icon={Mail} label="Email Address" value={user.email} readOnly />
+                <EditField icon={Mail} label="Email Address" value={form.email} onChange={set('email')} placeholder="name@company.com" type="email" />
                 <EditField
                   icon={Bell}
                   label="Telegram Chat ID"
@@ -712,7 +714,7 @@ function MiniInfo({ icon: Icon, label, value }) {
       <Icon size={15} className="mt-0.5 shrink-0 text-slate-400" />
       <div className="min-w-0 flex-1">
         <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">{label}</p>
-        <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-200">{value || '-'}</p>
+        <p className="break-words text-sm font-semibold text-slate-800 dark:text-slate-200">{value || '-'}</p>
       </div>
     </div>
   )

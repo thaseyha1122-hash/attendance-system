@@ -41,7 +41,6 @@ import LateRulesSettings from '../components/settings/LateRulesSettings'
 import BonusRulesSettings from '../components/settings/BonusRulesSettings'
 import AssignPermissionTypeModal, { PERM_COLORS, EMPTY_PERM_FORM } from '../components/settings/AssignPermissionTypeModal'
 import { setLocationLanguage } from '../utils/geocode'
-import PermissionTypesPage from './PermissionTypesPage'
 
 const settingsSections = [
   { id: 'general', label: 'General Settings', icon: Settings },
@@ -50,19 +49,18 @@ const settingsSections = [
   { id: 'bonus-rules', label: 'Bonus Rules', icon: Gift },
   { id: 'payroll', label: 'Payroll Settings', icon: Wallet },
   { id: 'schedule', label: 'Work Schedule', icon: CalendarDays },
-  { id: 'permission-types', label: 'Permission Types', icon: Hammer },
-  { id: 'locations', label: 'Office Locations', icon: MapPin },
   { id: 'gps', label: 'GPS & Tracking', icon: Wifi },
-  { id: 'qr', label: 'QR Attendance', icon: QrCode },
   { id: 'telegram', label: 'Telegram Notifications', icon: Send },
   { id: 'security', label: 'Security Settings', icon: ShieldCheck },
 ]
 
 const SAVEABLE_SECTIONS = new Set(['general', 'gps', 'security'])
-const STANDALONE_SECTIONS = new Set(['late-rules', 'bonus-rules', 'payroll', 'telegram', 'permission-types'])
+const STANDALONE_SECTIONS = new Set(['late-rules', 'bonus-rules', 'payroll', 'telegram'])
 
-export default function SecurityPage({ user, refresh }) {
-  const [activeSection, setActiveSection] = useState('general')
+export default function SecurityPage({ user, refresh, activeSection: controlledSection }) {
+  const [internalSection, setInternalSection] = useState('general')
+  const activeSection = controlledSection || internalSection
+  const setActiveSection = setInternalSection
   const [notice, setNotice] = useState({ text: '', ok: true })
   const [settings, setSettings] = useState({})
   const [loadingSettings, setLoadingSettings] = useState(true)
@@ -117,48 +115,52 @@ export default function SecurityPage({ user, refresh }) {
         </div>
       )}
 
-      {/* Mobile / Tablet quick section switcher */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1 xl:hidden">
-        {filteredSections.map((section) => (
-          <button
-            key={section.id}
-            type="button"
-            onClick={() => setActiveSection(section.id)}
-            className={clsx(
-              'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition',
-              activeSection === section.id
-                ? 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300'
-                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300',
-            )}
-          >
-            <section.icon size={14} />
-            {section.label}
-          </button>
-        ))}
-      </div>
+      {/* Mobile / Tablet quick section switcher (only when not controlled by sidebar) */}
+      {!controlledSection && (
+        <div className="flex gap-1.5 overflow-x-auto pb-1 xl:hidden">
+          {filteredSections.map((section) => (
+            <button
+              key={section.id}
+              type="button"
+              onClick={() => setActiveSection(section.id)}
+              className={clsx(
+                'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition',
+                activeSection === section.id
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300',
+              )}
+            >
+              <section.icon size={14} />
+              {section.label}
+            </button>
+          ))}
+        </div>
+      )}
 
-      <div className="grid gap-4 xl:grid-cols-[225px_1fr]">
-        <aside className="hidden h-fit overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-2 shadow-2xs dark:border-slate-800 dark:bg-slate-900 xl:block">
-          <p className="px-3 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Settings</p>
-          <nav className="max-h-[calc(100vh-13rem)] space-y-0.5 overflow-y-auto">
-            {filteredSections.map((section) => (
-              <button
-                key={section.id}
-                className={clsx(
-                  'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold transition',
-                  activeSection === section.id
-                    ? 'bg-blue-50 font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white',
-                )}
-                onClick={() => setActiveSection(section.id)}
-                type="button"
-              >
-                <section.icon size={15} className={activeSection === section.id ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'} />
-                <span className="truncate">{section.label}</span>
-              </button>
-            ))}
-          </nav>
-        </aside>
+      <div className={clsx('grid gap-4', !controlledSection && 'xl:grid-cols-[225px_1fr]')}>
+        {!controlledSection && (
+          <aside className="hidden h-fit overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-2 shadow-2xs dark:border-slate-800 dark:bg-slate-900 xl:block">
+            <p className="px-3 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Settings</p>
+            <nav className="max-h-[calc(100vh-13rem)] space-y-0.5 overflow-y-auto">
+              {filteredSections.map((section) => (
+                <button
+                  key={section.id}
+                  className={clsx(
+                    'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold transition',
+                    activeSection === section.id
+                      ? 'bg-emerald-50 font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white',
+                  )}
+                  onClick={() => setActiveSection(section.id)}
+                  type="button"
+                >
+                  <section.icon size={15} className={activeSection === section.id ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'} />
+                  <span className="truncate">{section.label}</span>
+                </button>
+              ))}
+            </nav>
+          </aside>
+        )}
 
         <section
           className={clsx(
@@ -171,7 +173,7 @@ export default function SecurityPage({ user, refresh }) {
           {!isStandaloneSection && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
               <div className="flex items-center gap-3">
-                <div className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300">
+                <div className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-500/20 dark:bg-emerald-950/40 dark:text-emerald-300">
                   <active.icon size={17} />
                 </div>
                 <div>
@@ -181,7 +183,7 @@ export default function SecurityPage({ user, refresh }) {
               </div>
               {isSaveableSection && (
                 <button
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-bold text-white shadow-2xs transition hover:bg-blue-700 disabled:opacity-60"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-60"
                   onClick={saveSettings}
                   disabled={saving || loadingSettings}
                   type="button"
@@ -213,10 +215,7 @@ function renderSettingsContent(section, notify, settings, updateSetting, refresh
     case 'bonus-rules': return <BonusRulesSettings />
     case 'payroll': return <PayrollSettingsPanel user={user} notify={notify} />
     case 'schedule':   return <WorkScheduleSettings />
-    case 'locations':  return <OfficeLocations notify={notify} />
     case 'gps':        return <GpsTracking {...sp} />
-    case 'qr':         return <QrAttendance notify={notify} />
-    case 'permission-types': return <PermissionTypesPage />
     case 'telegram':   return <TelegramNotificationSettings notify={notify} />
     case 'security':   return <SecuritySettings {...sp} />
     default:           return <GeneralSettings {...sp} />
@@ -693,7 +692,7 @@ function OfficeLocations({ notify }) {
         <Field label="Latitude" placeholder="Latitude" />
         <Field label="Longitude" placeholder="Longitude" />
       </div>
-      <button className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 text-xs font-bold text-blue-700 transition hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-300" onClick={() => notify('Office location row is ready. Connect backend endpoint to create more branches.')} type="button">
+      <button className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300" onClick={() => notify('Office location row is ready. Connect backend endpoint to create more branches.')} type="button">
         <MapPin size={14} />
         Add Office Location
       </button>
@@ -733,7 +732,7 @@ function GpsTracking({ settings, onUpdate }) {
               className={clsx(
                 'h-8 rounded-md px-3 text-xs font-bold transition',
                 locationLang === opt.id
-                  ? 'bg-white text-blue-700 shadow-2xs dark:bg-slate-800 dark:text-blue-300'
+                  ? 'bg-white text-emerald-700 shadow-2xs dark:bg-slate-800 dark:text-emerald-300'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
               )}
             >
@@ -759,7 +758,7 @@ function QrAttendance({ notify }) {
       <SettingsCard title="QR Attendance" description="Configure rotating QR codes for office attendance.">
         <ToggleRow title="Enable QR Attendance" description="Require QR scan before office check-in." enabled />
         <Field label="QR Refresh Time" suffix="seconds" type="number" placeholder="60" />
-        <button className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-bold text-white transition hover:bg-blue-700" onClick={generateQr} type="button">
+        <button className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-bold text-white transition hover:bg-emerald-700" onClick={generateQr} type="button">
           <RefreshCcw size={14} />
           Generate QR
         </button>
@@ -855,7 +854,7 @@ function Field({ label, type = 'text', defaultValue = '', value, onChange, place
   return (
     <label className="block">
       <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">{label}</span>
-      <div className="flex overflow-hidden rounded-lg border border-slate-200 bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-950">
+      <div className="flex overflow-hidden rounded-lg border border-slate-200 bg-white focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950">
         <input className="h-9 min-w-0 flex-1 bg-transparent px-3 text-xs font-semibold outline-none dark:text-white" type={type} placeholder={placeholder} {...inputProps} />
         {suffix && <span className="grid place-items-center border-l border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-900">{suffix}</span>}
       </div>
@@ -872,7 +871,7 @@ function SelectField({ label, defaultValue = '', value, onChange, placeholder = 
   return (
     <label className="block">
       <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">{label}</span>
-      <select className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white" {...selectProps}>
+      <select className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white" {...selectProps}>
         <option value="">{placeholder}</option>
         {options.map((option, index) => <option key={values?.[index] || option} value={values?.[index] || option}>{option}</option>)}
       </select>
@@ -944,7 +943,7 @@ function ToggleRow({ title, description, enabled = false, settingKey, settings, 
         <p className="text-xs font-bold text-slate-900 dark:text-white">{title}</p>
         <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{description}</p>
       </div>
-      <button className={clsx('relative h-5 w-9 shrink-0 rounded-full transition', checked ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700')} onClick={toggle} type="button" aria-pressed={checked}>
+      <button className={clsx('relative h-5 w-9 shrink-0 rounded-full transition', checked ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-700')} onClick={toggle} type="button" aria-pressed={checked}>
         <span className={clsx('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition', checked ? 'left-4.5' : 'left-0.5')} />
       </button>
     </div>
@@ -1016,38 +1015,54 @@ function PayrollSettingsPanel({ user, notify }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="mb-4">
-          <h2 className="text-base font-bold text-slate-950 dark:text-white">Payroll Settings</h2>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            Bonuses and deductions flow into payroll when enabled in Late Rules and Bonus Rules.
-          </p>
+      <div className="rounded-2xl border border-slate-200/85 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
+          <div className="flex items-center gap-3">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-500/20 dark:bg-emerald-950/40 dark:text-emerald-300">
+              <Wallet size={17} />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-950 dark:text-white">Payroll History Security</h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Require a Payroll PIN before any user can view Payroll History. Super Admin controls this lock.
+              </p>
+            </div>
+          </div>
+          <span className={clsx(
+            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold',
+            security.enabled
+              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
+              : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+          )}>
+            <ShieldCheck size={12} />
+            {security.enabled ? 'Lock Enabled' : 'Lock Disabled'}
+          </span>
         </div>
-        <SettingsCard title="Payroll History Security" description="Require a Payroll PIN before any user can view Payroll History. Super Admin controls this lock.">
+
         {loading ? (
-          <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Loading payroll security...</p>
+          <p className="py-4 text-sm font-semibold text-slate-500 dark:text-slate-400">Loading payroll security…</p>
         ) : (
-          <>
+          <div className="space-y-4">
             {!isSuperAdmin && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
                 Payroll security can only be changed by Super Admin.
               </div>
             )}
             <div className="grid gap-4 lg:grid-cols-[1fr_220px]">
-              <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/40">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <p className="font-bold text-slate-900 dark:text-white">Require Payroll PIN</p>
-                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Locks Payroll History for every user until they enter the PIN.</p>
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">Require Payroll PIN</p>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Locks Payroll History for every user until they enter the PIN.</p>
                   </div>
                   <button
-                    className={clsx('relative h-7 w-12 shrink-0 rounded-full transition', security.enabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700')}
+                    className={clsx('relative h-6 w-11 shrink-0 rounded-full transition-colors', security.enabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700')}
                     onClick={() => setSecurity((current) => ({ ...current, enabled: !current.enabled }))}
                     type="button"
                     disabled={!isSuperAdmin || saving}
                     aria-pressed={Boolean(security.enabled)}
                   >
-                    <span className={clsx('absolute top-1 h-5 w-5 rounded-full bg-white shadow transition', security.enabled ? 'left-6' : 'left-1')} />
+                    <span className={clsx('absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform', security.enabled ? 'translate-x-[22px]' : 'translate-x-0.5')} />
                   </button>
                 </div>
               </div>
@@ -1071,30 +1086,26 @@ function PayrollSettingsPanel({ user, notify }) {
                 type="button"
                 onClick={savePayrollSecurity}
                 disabled={!isSuperAdmin || saving}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-bold text-white shadow-2xs transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <ShieldCheck size={15} />
-                {saving ? 'Saving...' : 'Save Payroll Security'}
+                {saving ? 'Saving…' : 'Save Payroll Security'}
               </button>
             </div>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Current status: {security.enabled ? 'Payroll History lock is ON' : 'Payroll History lock is OFF'}.
-            </p>
-          </>
+          </div>
         )}
-      </SettingsCard>
       </div>
+
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-xs font-bold text-slate-900 dark:text-white">Late deductions</p>
-          <p className="mt-1 text-xs text-slate-500">Settings → Late Deduction Rules → Include in Payroll</p>
+        <div className="rounded-2xl border border-slate-200/85 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs font-bold text-slate-900 dark:text-white">Late Deductions Integration</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Configured under Settings → Late Deduction Rules → Include in Payroll</p>
         </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-xs font-bold text-slate-900 dark:text-white">Employee bonuses</p>
-          <p className="mt-1 text-xs text-slate-500">Settings → Bonus Rules → Include in Payroll</p>
+        <div className="rounded-2xl border border-slate-200/85 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs font-bold text-slate-900 dark:text-white">Employee Bonuses Integration</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Configured under Settings → Bonus Rules → Include in Payroll</p>
         </div>
       </div>
-      <p className="text-sm text-slate-500">Export payroll using approved bonuses and late deductions for the selected month.</p>
     </div>
   )
 }

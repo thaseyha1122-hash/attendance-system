@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  AlertCircle, Calendar, ChevronLeft, ChevronRight, Clock, Download, Eye,
-  RefreshCw, Timer, UserMinus, Users,
+  AlertCircle, Calendar, ChevronLeft, ChevronRight, Clock, Eye,
+  FileSpreadsheet, Printer, Timer, UserMinus, Users,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { EmptyState, FloatingSpinner } from '../../shared/UI'
@@ -19,7 +19,7 @@ export default function MyAttendanceReportsDesktop({
   status = '', type = '', branch = '',
   onPeriodChange, onCustomFromChange, onCustomToChange,
   onStatusChange, onTypeChange, onBranchChange,
-  onReset, onView, canExport, exporting, exportCsv,
+  onReset, onView, canExport, exporting, exportCsv, onPrint,
   openPermissionRequest,
 }) {
   const [page, setPage] = useState(1)
@@ -71,14 +71,23 @@ export default function MyAttendanceReportsDesktop({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canExport && (
-            <button type="button" onClick={exportCsv} disabled={exporting} className="inline-flex h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white shadow-md hover:bg-emerald-700">
-              <Download size={16} />
-              {exporting ? 'Exporting…' : 'Download Report'}
+            <button
+              type="button"
+              onClick={exportCsv}
+              disabled={exporting}
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60"
+            >
+              <FileSpreadsheet size={16} />
+              {exporting ? 'Exporting…' : 'Export Excel'}
             </button>
           )}
-          <button type="button" onClick={() => openPermissionRequest?.('Missing Check In')} className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
-            <RefreshCw size={16} />
-            Request Correction
+          <button
+            type="button"
+            onClick={() => (onPrint ? onPrint() : window.print())}
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Printer size={16} />
+            Print
           </button>
         </div>
       </div>
@@ -191,8 +200,8 @@ export default function MyAttendanceReportsDesktop({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {paged.map((row, idx) => {
-                    const rowNum = (page - 1) * PAGE_SIZE + idx + 1
+                  {records.map((row, idx) => {
+                    const rowNum = idx + 1
                     const isLate = Number(row.late_minutes) > 0
                     return (
                       <tr
@@ -250,7 +259,9 @@ export default function MyAttendanceReportsDesktop({
                 </tbody>
               </table>
             </div>
-            <TablePagination page={page} totalPages={totalPages} total={records.length} onPage={setPage} />
+            <div className="border-t border-slate-100 px-5 py-3 text-xs font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400">
+              Showing all {records.length} {records.length === 1 ? 'entry' : 'entries'}
+            </div>
           </>
         )}
       </div>

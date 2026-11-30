@@ -44,7 +44,8 @@ class AttendanceService
             return;
         }
 
-        $allowed = $user->role?->load('ipAddresses')->ipAddresses ?? collect();
+        $allowed = ($user->role?->load('ipAddresses')->ipAddresses ?? collect())
+            ->filter(fn ($row) => trim((string) $row->ip_address) !== '');
 
         if ($allowed->isEmpty()) {
             return;

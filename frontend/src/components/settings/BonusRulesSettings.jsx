@@ -245,22 +245,30 @@ export default function BonusRulesSettings() {
   }
 
   return (
-    <div className="space-y-6 pb-28 lg:pb-10">
-      {/* Page header */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-950 dark:text-white">Bonus Rules</h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Configure employee bonus automation and reward policies.
-          </p>
+    <div className="space-y-5 pb-28 lg:pb-10">
+      {/* Month filter & calculation toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/85 bg-white px-4 py-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-2.5">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            Period
+          </span>
+          <input
+            type="month"
+            aria-label="Bonus calculation month"
+            className="h-9 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100 dark:focus:border-emerald-500 dark:focus:bg-slate-900"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+          />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <input type="month" className={clsx(inputCls, 'w-auto !h-10')} value={month} onChange={(e) => setMonth(e.target.value)} />
-          <button type="button" onClick={runCalculate} disabled={calculating} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-            <Zap size={16} className="text-violet-500" />
-            {calculating ? 'Running…' : 'Calculate'}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={runCalculate}
+          disabled={calculating}
+          className="inline-flex h-9 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-60"
+        >
+          <Zap size={15} />
+          {calculating ? 'Running…' : 'Calculate'}
+        </button>
       </div>
 
       {notice.text && (
@@ -391,6 +399,36 @@ export default function BonusRulesSettings() {
               ))}
             </div>
           </Panel>
+
+          {/* Automation settings */}
+          <Panel id="bonus-automation" className={showAutomation ? 'ring-2 ring-emerald-500/30' : ''}>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Automation Settings</h3>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Control automatic bonus calculation and approval rules</p>
+              </div>
+              <button
+                type="button"
+                onClick={saveSettings}
+                disabled={saving}
+                className="inline-flex h-9 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-60"
+              >
+                <Save size={15} />
+                {saving ? 'Saving…' : 'Save Settings'}
+              </button>
+            </div>
+            <div className="grid gap-2 p-4 sm:grid-cols-2">
+              {AUTOMATION_TOGGLES.map((t) => (
+                <label
+                  key={t.key}
+                  className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/50 px-3.5 py-3 transition hover:border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950/40 dark:hover:bg-slate-800/40"
+                >
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{t.label}</span>
+                  <ToggleSwitch checked={Boolean(settings[t.key])} onChange={(v) => set(t.key, v)} />
+                </label>
+              ))}
+            </div>
+          </Panel>
         </div>
 
         {/* Right sidebar */}
@@ -468,25 +506,6 @@ export default function BonusRulesSettings() {
             </div>
           </Panel>
 
-          <Panel className={showAutomation ? 'ring-2 ring-emerald-500/30' : ''}>
-            <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">Automation Settings</h3>
-            </div>
-            <div className="space-y-1 p-4">
-              {AUTOMATION_TOGGLES.map((t) => (
-                <label key={t.key} className="flex cursor-pointer items-center justify-between gap-3 rounded-xl px-2 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                  <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{t.label}</span>
-                  <ToggleSwitch checked={Boolean(settings[t.key])} onChange={(v) => set(t.key, v)} />
-                </label>
-              ))}
-            </div>
-            <div className="border-t border-slate-100 p-4 dark:border-slate-800">
-              <button type="button" onClick={saveSettings} disabled={saving} className="flex w-full h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-bold text-white shadow-md hover:bg-emerald-700 disabled:opacity-60">
-                <Save size={16} />
-                {saving ? 'Saving…' : 'Save Settings'}
-              </button>
-            </div>
-          </Panel>
         </div>
       </div>
 
@@ -511,20 +530,25 @@ function Panel({ children, id, className }) {
 
 function MetricCard({ icon: Icon, iconBg, label, value, trend, trendUp, onTrendClick }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex items-start justify-between">
-        <div className={clsx('grid h-11 w-11 place-items-center rounded-xl', iconBg)}>
-          <Icon size={22} />
-        </div>
+    <div className="relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-slate-200/85 bg-white px-4 py-3.5 shadow-2xs transition-all duration-150 hover:border-slate-300 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <span className="absolute inset-y-2.5 left-0 w-1 rounded-r-full bg-emerald-500 opacity-75" />
+      <div className={clsx('grid h-10 w-10 shrink-0 place-items-center rounded-xl', iconBg)}>
+        <Icon size={18} />
       </div>
-      <p className="mt-4 text-sm font-medium text-slate-500 dark:text-slate-400">{label}</p>
-      <p className="mt-1 text-2xl font-bold tracking-tight text-slate-950 dark:text-white">{value}</p>
-      {trend && (
-        <button type="button" onClick={onTrendClick} className={clsx('mt-2 flex items-center gap-1 text-xs font-semibold', onTrendClick && 'hover:underline', trendUp ? 'text-emerald-600' : 'text-amber-600')}>
-          {trendUp && <TrendingUp size={12} />}
-          {trend}
-        </button>
-      )}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">{label}</p>
+        <p className="mt-0.5 text-xl font-extrabold leading-tight tabular-nums text-slate-950 dark:text-white">{value}</p>
+        {trend && (
+          <button
+            type="button"
+            onClick={onTrendClick}
+            className={clsx('mt-1 flex items-center gap-1 text-[11px] font-semibold', onTrendClick && 'hover:underline', trendUp ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400')}
+          >
+            {trendUp && <TrendingUp size={11} />}
+            {trend}
+          </button>
+        )}
+      </div>
     </div>
   )
 }

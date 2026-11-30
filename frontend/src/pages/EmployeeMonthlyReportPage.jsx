@@ -1177,7 +1177,7 @@ function MobileReportCard({ days, monthLabel, employee, onPrev, onNext, mobileSh
 }
 
 const filterControlCls =
-  'h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 shadow-2xs transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
+  'h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 shadow-2xs transition focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
 
 function FilterField({ label, required, children, className }) {
   return (
@@ -1254,7 +1254,7 @@ function MonthPicker({ value, onChange, inline = false }) {
           'flex w-full items-center gap-2 text-xs font-bold text-slate-800 transition dark:text-slate-100',
           inline
             ? 'h-full justify-center px-2.5 hover:bg-slate-50 dark:hover:bg-slate-800'
-            : 'h-9 rounded-lg border border-slate-200 bg-white px-3 shadow-2xs hover:border-blue-300 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-900',
+            : 'h-9 rounded-lg border border-slate-200 bg-white px-3 shadow-2xs hover:border-emerald-300 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-900',
         )}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -1356,7 +1356,7 @@ function MobileFilterToolbar({
         className={clsx(
           'inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-xs font-bold shadow-2xs transition',
           filtersOpen
-            ? 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-400'
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400'
             : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200',
         )}
       >
@@ -2415,26 +2415,16 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
           !mobileFiltersOpen && 'hidden lg:block',
         )}
       >
-        <div className="rounded-t-2xl border-b border-slate-100 bg-slate-50/80 px-4 py-3 lg:hidden dark:border-slate-800 dark:bg-slate-800/40">
-          <p className="text-sm font-bold text-slate-800 dark:text-slate-200">Report filters</p>
-          <p className="text-xs text-slate-500">Choose month and options, then search</p>
-        </div>
-        {hasReportActions && (
-          <div className="hidden items-center justify-between gap-3 rounded-t-2xl border-b border-slate-100 bg-slate-50/40 px-4 py-2.5 lg:flex dark:border-slate-800 dark:bg-slate-800/30">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Report filters</p>
-            <div className="flex items-center gap-2">{reportActions}</div>
-          </div>
-        )}
-
-        <div className="p-4">
+        <div className="p-3.5 sm:p-4">
         {/* Mobile layout (Auto-filters on change) */}
-        <div className="space-y-4 lg:hidden">
+        <div className="grid grid-cols-2 gap-3 lg:hidden">
           <FilterSelect
             label="Month"
             icon={Calendar}
             required
             value={monthPreset}
             onChange={(e) => handleMonthPresetChange(e.target.value)}
+            className={monthPreset === 'custom' ? '' : 'col-span-2 sm:col-span-1'}
           >
             <option value="current">Current Month</option>
             <option value="last">Last Month</option>
@@ -2448,11 +2438,13 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
           )}
 
           {isViewOwnOnly && selfIdStr && (
-            <OwnEmployeeField
-              employeeId={selfIdStr}
-              displayName={selfDisplayName}
-              employeeCode={selfEmployeeCode}
-            />
+            <div className="col-span-2">
+              <OwnEmployeeField
+                employeeId={selfIdStr}
+                displayName={selfDisplayName}
+                employeeCode={selfEmployeeCode}
+              />
+            </div>
           )}
 
           {canViewAll && (
@@ -2461,6 +2453,7 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
               icon={UserRound}
               value={draftEmp}
               onChange={(e) => applyDesktopFilters({ employee: e.target.value })}
+              className="col-span-2"
             >
               <option value="">Select employee</option>
               {filteredEmployees.map((e) => (
@@ -2509,11 +2502,11 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
             ))}
           </FilterSelect>
 
-          <div className="pt-1">
+          <div className="col-span-2 pt-0.5">
             <button
               type="button"
               onClick={handleReset}
-              className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-600 shadow-2xs transition hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50/70 text-xs font-bold text-slate-600 transition hover:bg-slate-100 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300"
             >
               <RotateCcw size={14} />
               Reset Filters
@@ -2521,15 +2514,15 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
           </div>
 
           {hasReportActions && (
-            <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <div className="col-span-2 flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
               {reportActions}
             </div>
           )}
         </div>
 
         {/* Desktop layout */}
-        <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-end lg:gap-3">
-          <div className="min-w-0">
+        <div className="hidden lg:flex lg:flex-wrap lg:items-end lg:gap-3">
+          <div className="min-w-[220px] flex-1">
             {isViewOwnOnly && selfIdStr && (
               <OwnEmployeeField
                 employeeId={selfIdStr}
@@ -2597,6 +2590,12 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
               Reset
             </button>
           </div>
+
+          {hasReportActions && (
+            <div className="ml-auto flex flex-wrap items-center gap-2 pb-px">
+              {reportActions}
+            </div>
+          )}
         </div>
         </div>
       </div>
@@ -2641,20 +2640,6 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
 
       {showReport && (
         <>
-          <div className="flex items-center gap-3 rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50 to-white px-4 py-3.5 shadow-sm sm:gap-4 sm:px-5 sm:py-4 dark:border-emerald-900/40 dark:from-emerald-950/30 dark:to-slate-900 print:hidden">
-            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-600 text-lg font-bold text-white">
-              {employee.name?.charAt(0)?.toUpperCase() || '?'}
-            </div>
-            <div className="min-w-0">
-              <p className="truncate font-bold text-emerald-900 dark:text-emerald-200">{employee.name}</p>
-              <p className="text-xs text-emerald-700 dark:text-emerald-400 sm:text-sm">
-                {[employee.employee_code, employee.position, employee.department, employee.branch, scheduleName]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-            </div>
-          </div>
-
           <div className="grid grid-cols-2 gap-2.5 md:hidden print:hidden">
             {CARDS_CONFIG.map((c) => (
               <SummaryCard

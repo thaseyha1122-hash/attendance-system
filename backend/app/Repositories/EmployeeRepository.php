@@ -9,7 +9,7 @@ class EmployeeRepository
     public function paginate(array $filters = [])
     {
         return Employee::query()
-            ->with(['department', 'position', 'branch', 'user.role'])
+            ->with(['department', 'position', 'branch', 'manager', 'user.role'])
             ->when($filters['employee_id'] ?? null, fn ($query, $id) => $query->where('id', $id))
             ->when($filters['search'] ?? null, function ($query, $search) {
                 $query->where('employee_code', 'like', "%{$search}%")

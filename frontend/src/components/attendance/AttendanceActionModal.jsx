@@ -75,15 +75,22 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
     })
   }
 
-  const requestGps = () => {
-    if (!isGeolocationSupported()) {
+  const requestGps = ({ manual = false } = {}) => {
+    const notifyBlocked = (message) => {
       setGpsStatus('denied')
-      setError(geolocationErrorMessage({ code: 'UNSUPPORTED' }))
+      setError(message)
+      if (manual || !locationAlertShownRef.current) {
+        locationAlertShownRef.current = true
+        openNotice('warning', 'Location required', message)
+      }
+    }
+
+    if (!isGeolocationSupported()) {
+      notifyBlocked(geolocationErrorMessage({ code: 'UNSUPPORTED' }))
       return
     }
     if (!isSecureGeolocationContext()) {
-      setGpsStatus('denied')
-      setError(geolocationErrorMessage({}))
+      notifyBlocked(geolocationErrorMessage({}))
       return
     }
     if (gpsStatus === 'requesting') return
@@ -108,13 +115,7 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
         }
       })
       .catch((err) => {
-        setGpsStatus('denied')
-        const message = geolocationErrorMessage(err)
-        setError(message)
-        if (!locationAlertShownRef.current) {
-          locationAlertShownRef.current = true
-          openNotice('warning', 'Location required', message)
-        }
+        notifyBlocked(geolocationErrorMessage(err))
       })
   }
 
@@ -304,10 +305,10 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
                           : gpsStatus === 'requesting' ? 'Allow location when asked...'
                             : 'Starting current location...'
                 }
-                onTap={gpsStatus !== 'granted' && gpsStatus !== 'requesting' ? requestGps : undefined}
+                onTap={gpsStatus !== 'granted' && gpsStatus !== 'requesting' ? () => requestGps({ manual: true }) : undefined}
               />
 
-              {gpsStatus === 'denied' && <LocationHelpCard error={error} onRetry={requestGps} />}
+              {gpsStatus === 'denied' && <LocationHelpCard error={error} onRetry={() => requestGps({ manual: true })} />}
 
               {coords && (
                 <div className="rounded-lg bg-emerald-50 px-3 py-3 text-xs dark:bg-emerald-950/20">
@@ -350,22 +351,14 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
                     </div>
                   </div>
 
-                  <div className="mt-3 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleSelfie(null)}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-white/70 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-white dark:border-emerald-800/60 dark:bg-slate-950/20 dark:text-emerald-300"
-                    >
-                      <RefreshCw size={12} />
-                      Retake
-                    </button>
+                  <div className="mt-3">
                     <button
                       type="button"
                       onClick={() => setCameraOpen(true)}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                      className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-white py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-800/60 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
                     >
-                      <Camera size={12} />
-                      New Selfie
+                      <Camera size={13} />
+                      Retake
                     </button>
                   </div>
                 </div>

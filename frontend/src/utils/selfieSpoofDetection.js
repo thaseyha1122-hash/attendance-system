@@ -1,6 +1,6 @@
 const ANALYSIS_MAX_SIDE = 220
-const EDGE_DIFF_THRESHOLD = 34
-const MIN_EDGE_STRENGTH = 0.45
+const EDGE_DIFF_THRESHOLD = 26
+const MIN_EDGE_STRENGTH = 0.36
 
 function loadImageFromFile(file) {
   return new Promise((resolve, reject) => {
