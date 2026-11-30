@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react'
 import {
   AlertCircle, Calendar, CheckCircle2, ChevronLeft, ChevronRight,
-  Clock, Eye, FileSpreadsheet, FileText, Image, LogOut, MapPinned, Pencil,
+  Clock, Eye, FileText, Image, LogOut, MapPinned, Pencil,
   Users, X,
 } from 'lucide-react'
 import {
@@ -23,7 +23,7 @@ import { canAccess, employeeFullName, formatTime, initials } from '../utils/form
 
 const PAGE_SIZE = 10
 
-export default function AdminAttendanceReportsPage({ user, appData, isLoaded }) {
+const AdminAttendanceReportsPage = forwardRef(function AdminAttendanceReportsPage({ user, appData, isLoaded, onExportingChange }, ref) {
   const employees = appData?.employees || []
   const departments = useMemo(() => {
     const map = new Map()
@@ -54,6 +54,10 @@ export default function AdminAttendanceReportsPage({ user, appData, isLoaded }) 
 
   const canEdit = canAccess(user, ['reports.attendance.edit', 'attendance.edit'])
   const canExport = canAccess(user, ['reports.attendance.export', 'reports.attendance.view_all', 'attendance.view_all'])
+
+  useEffect(() => {
+    onExportingChange?.(exporting)
+  }, [exporting, onExportingChange])
 
   const buildParams = useCallback(() => {
     const p = { from, to }
@@ -124,6 +128,11 @@ export default function AdminAttendanceReportsPage({ user, appData, isLoaded }) 
 
   const exportPdf = () => window.print()
 
+  useImperativeHandle(ref, () => ({
+    exportExcel: exportFile,
+    exportPdf,
+  }))
+
   const pct = (n) => {
     const val = (((n ?? 0) / totalRecords) * 100)
     return val === 0 ? '0%' : `${val.toFixed(1)}%`
@@ -144,28 +153,6 @@ export default function AdminAttendanceReportsPage({ user, appData, isLoaded }) 
 
   return (
     <div className="space-y-6 pb-24 print:pb-0">
-      {/* Header actions */}
-      <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
-          <label className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm dark:border-slate-700 dark:bg-slate-900">
-            <Calendar size={16} className="text-slate-400" />
-            <input type="date" className="w-[7.5rem] border-0 bg-transparent text-sm outline-none" value={from} onChange={(e) => setFrom(e.target.value)} />
-            <span className="text-slate-300">–</span>
-            <input type="date" className="w-[7.5rem] border-0 bg-transparent text-sm outline-none" value={to} onChange={(e) => setTo(e.target.value)} />
-          </label>
-          {canExport && (
-            <>
-              <button type="button" onClick={exportFile} disabled={exporting} className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white shadow-md hover:bg-emerald-700">
-                <FileSpreadsheet size={16} />
-                {exporting ? 'Exporting…' : 'Export Excel'}
-              </button>
-              <button type="button" onClick={exportPdf} className="inline-flex h-10 items-center gap-2 rounded-xl border-2 border-rose-200 bg-white px-4 text-sm font-bold text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:bg-slate-900 dark:hover:bg-rose-950/30">
-                <FileText size={16} />
-                Export PDF
-              </button>
-            </>
-          )}
-      </div>
-
       {/* Summary stats — compact 5-column grid (2 slim rows of 5 cards) & clickable filter */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
         {statCards.map((c) => {
@@ -450,7 +437,9 @@ export default function AdminAttendanceReportsPage({ user, appData, isLoaded }) 
       )}
     </div>
   )
-}
+})
+
+export default AdminAttendanceReportsPage
 
 function attendancePhotoItems(row) {
   return [

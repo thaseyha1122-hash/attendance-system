@@ -799,6 +799,48 @@ class TelegramNotificationService
         }
     }
 
+    public function getBotUsername(): ?string
+    {
+        return Cache::remember('telegram.bot_username', now()->addHour(), function () {
+            $res = $this->verifyBot();
+            return $res['ok'] ? ($res['bot']['username'] ?? null) : null;
+        });
+    }
+
+    public function pollConnectUpdate(string $connectToken): ?string
+    {
+        $token = $this->getToken();
+        if (! $token) {
+            return null;
+        }
+
+        try {
+            $response = Http::withOptions(['proxy' => false])
+                ->timeout(8)
+                ->get("https://api.telegram.org/bot{$token}/getUpdates", ['limit' => 50]);
+
+            $body = $response->json();
+            if (! ($body['ok'] ?? false) || ! is_array($body['result'] ?? null)) {
+                return null;
+            }
+
+            $needle = "/start connect_{$connectToken}";
+            foreach (array_reverse($body['result']) as $update) {
+                $text = trim((string) data_get($update, 'message.text', ''));
+                if ($text === $needle) {
+                    $chatId = (string) data_get($update, 'message.chat.id', '');
+                    if ($chatId !== '') {
+                        return $chatId;
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Webhook may be active or network unavailable; ignore silently.
+        }
+
+        return null;
+    }
+
     /**
      * Send a photo with caption via sendPhoto. Falls back to sendMessage on failure.
      */

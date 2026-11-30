@@ -134,7 +134,7 @@ export default function MyAttendanceReportsPage({ user, openPermissionRequest })
 
   return (
     <>
-      <div className="mx-auto max-w-md space-y-5 pb-8 md:max-w-3xl lg:hidden">
+      <div className="w-full space-y-3.5 pb-24 lg:hidden">
         {detail ? (
           <MobileAttendanceDetail
             record={detail}
@@ -265,28 +265,28 @@ function MobileReportActions({ canExport, exporting, onExport, onPrint, onCorrec
   const [open, setOpen] = useState(false)
 
   return (
-    <section className="flex flex-wrap items-center gap-3">
+    <section className="flex items-center gap-2">
       {canExport && (
         <div className="relative">
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
             disabled={exporting}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-extrabold text-white shadow-md shadow-emerald-600/20 transition active:scale-[0.99] disabled:opacity-60"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-xs transition active:scale-[0.99] disabled:opacity-60"
           >
-            <Download size={16} />
+            <Download size={14} />
             {exporting ? 'Exporting...' : 'Export'}
-            <ChevronDown size={15} className={clsx('transition', open && 'rotate-180')} />
+            <ChevronDown size={14} className={clsx('transition', open && 'rotate-180')} />
           </button>
           {open && (
             <>
               <button type="button" aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setOpen(false)} />
               <div className="absolute left-0 top-[calc(100%+0.4rem)] z-20 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
-                <button type="button" onClick={() => { setOpen(false); onExport() }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
-                  <FileSpreadsheet size={16} className="text-emerald-600" /> Excel (.csv)
+                <button type="button" onClick={() => { setOpen(false); onExport() }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+                  <FileSpreadsheet size={15} className="text-emerald-600" /> Excel (.csv)
                 </button>
-                <button type="button" onClick={() => { setOpen(false); onPrint() }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
-                  <Printer size={16} className="text-slate-500" /> Print
+                <button type="button" onClick={() => { setOpen(false); onPrint() }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+                  <Printer size={15} className="text-slate-500" /> Print
                 </button>
               </div>
             </>
@@ -296,9 +296,9 @@ function MobileReportActions({ canExport, exporting, onExport, onPrint, onCorrec
       <button
         type="button"
         onClick={onCorrection}
-        className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-extrabold text-slate-900 shadow-sm transition active:scale-[0.99] dark:border-slate-800 dark:bg-slate-900 dark:text-white"
+        className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800 transition active:scale-[0.99] dark:border-slate-800 dark:bg-slate-900 dark:text-white sm:flex-none"
       >
-        <ClipboardList size={16} />
+        <ClipboardList size={14} />
         Request Correction
       </button>
     </section>
@@ -327,30 +327,30 @@ function MobileStatsGrid({ summary, loading }) {
   }
 
   return (
-    <section className="space-y-3">
-      <article className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <section className="space-y-2.5">
+      <article className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
         <div className="grid grid-cols-3 divide-x divide-slate-100 dark:divide-slate-800">
           {primary.map((item) => (
-            <div key={item.label} className="px-3 py-4 text-center">
-              <p className={clsx('text-3xl font-extrabold tabular-nums leading-none', big[item.tone])}>{item.value}</p>
-              <p className="mt-2 text-[11px] font-bold leading-tight text-slate-500 dark:text-slate-400">{item.label}</p>
+            <div key={item.label} className="px-2 py-3 text-center">
+              <p className={clsx('text-2xl font-extrabold tabular-nums leading-none', big[item.tone])}>{item.value}</p>
+              <p className="mt-1.5 text-[11px] font-semibold leading-tight text-slate-500 dark:text-slate-400">{item.label}</p>
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-2 divide-x divide-slate-100 border-t border-slate-100 bg-slate-50/70 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-800/30">
+        <div className="grid grid-cols-2 divide-x divide-slate-100 border-t border-slate-100 bg-slate-50/60 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-800/30">
           {hours.map((item) => (
-            <div key={item.label} className="flex items-center gap-2.5 px-4 py-3">
-              <item.icon size={16} className="shrink-0 text-slate-400" />
+            <div key={item.label} className="flex items-center gap-2 px-3 py-2.5">
+              <item.icon size={15} className="shrink-0 text-slate-400" />
               <div className="min-w-0">
-                <p className="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">{item.label}</p>
-                <p className="text-sm font-extrabold text-slate-950 dark:text-white">{item.value}</p>
+                <p className="truncate text-[10px] font-semibold text-slate-500 dark:text-slate-400">{item.label}</p>
+                <p className="text-xs font-extrabold text-slate-950 dark:text-white">{item.value}</p>
               </div>
             </div>
           ))}
         </div>
       </article>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
         {others.map((item) => <MobileStatTile key={item.label} {...item} />)}
       </div>
     </section>
@@ -367,13 +367,13 @@ function MobileStatTile({ label, value, icon: Icon, tone }) {
   }
 
   return (
-    <article className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <span className={clsx('grid h-10 w-10 shrink-0 place-items-center rounded-xl', tones[tone] || tones.sky)}>
-        <Icon size={18} />
+    <article className="flex items-center gap-2.5 rounded-xl border border-slate-200/90 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
+      <span className={clsx('grid h-8 w-8 shrink-0 place-items-center rounded-lg', tones[tone] || tones.sky)}>
+        <Icon size={15} />
       </span>
       <div className="min-w-0">
-        <p className="text-xl font-extrabold leading-none text-slate-950 dark:text-white">{value}</p>
-        <p className="mt-1 truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">{label}</p>
+        <p className="text-base font-extrabold leading-none tabular-nums text-slate-950 dark:text-white">{value}</p>
+        <p className="mt-1 truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">{label}</p>
       </div>
     </article>
   )
@@ -383,23 +383,29 @@ function MobileFilters({
   onPeriodChange, onCustomFromChange, onCustomToChange, onStatusChange, onTypeChange, onBranchChange,
   allRecords, onReset,
 }) {
+  const [expanded, setExpanded] = useState(false)
   const locations = useMemo(() => [...new Set(allRecords.map((record) => formatBranchName(record.branch)).filter(Boolean))], [allRecords])
-  const field = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100'
+  const field = 'h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100'
 
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
-          <Filter size={16} className="text-emerald-500" />
+    <section className="rounded-xl border border-slate-200/90 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+          <Filter size={14} className="text-emerald-500" />
           Filters
         </span>
-        <button type="button" onClick={onReset} className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-emerald-600 dark:text-slate-400">
-          <RotateCcw size={13} />
-          Reset
-        </button>
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={() => setExpanded((v) => !v)} className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+            {expanded ? 'Less' : 'More'}
+          </button>
+          <button type="button" onClick={onReset} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-emerald-600 dark:text-slate-400">
+            <RotateCcw size={12} />
+            Reset
+          </button>
+        </div>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <MobileFilterField label="Period Date">
+      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+        <MobileFilterField label="Period">
           <select className={field} value={period} onChange={(event) => onPeriodChange(event.target.value)}>
             <option value="this">This Month</option>
             <option value="last">Last Month</option>
@@ -408,10 +414,10 @@ function MobileFilters({
         </MobileFilterField>
         {period === 'custom' && (
           <>
-            <MobileFilterField label="From Date">
+            <MobileFilterField label="From">
               <input className={field} type="date" value={customFrom} max={customTo || undefined} onChange={(event) => onCustomFromChange(event.target.value)} />
             </MobileFilterField>
-            <MobileFilterField label="To Date">
+            <MobileFilterField label="To">
               <input className={field} type="date" value={customTo} min={customFrom || undefined} onChange={(event) => onCustomToChange(event.target.value)} />
             </MobileFilterField>
           </>
@@ -429,22 +435,26 @@ function MobileFilters({
             <option value="absent">Absent</option>
           </select>
         </MobileFilterField>
-        <MobileFilterField label="Type">
-          <select className={field} value={type} onChange={(event) => onTypeChange(event.target.value)}>
-            <option value="">All Types</option>
-            <option value="office">Office</option>
-            <option value="outdoor">Outdoor</option>
-          </select>
-        </MobileFilterField>
-        <MobileFilterField label="Location">
-          <select className={field} value={branch} onChange={(event) => onBranchChange(event.target.value)}>
-            <option value="">All Locations</option>
-            {locations.map((location) => <option key={location} value={location}>{location}</option>)}
-          </select>
-        </MobileFilterField>
+        {(expanded || type || branch) && (
+          <>
+            <MobileFilterField label="Type">
+              <select className={field} value={type} onChange={(event) => onTypeChange(event.target.value)}>
+                <option value="">All Types</option>
+                <option value="office">Office</option>
+                <option value="outdoor">Outdoor</option>
+              </select>
+            </MobileFilterField>
+            <MobileFilterField label="Location">
+              <select className={field} value={branch} onChange={(event) => onBranchChange(event.target.value)}>
+                <option value="">All Locations</option>
+                {locations.map((location) => <option key={location} value={location}>{location}</option>)}
+              </select>
+            </MobileFilterField>
+          </>
+        )}
       </div>
-      <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
-        <Calendar size={13} />
+      <p className="mt-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-slate-400">
+        <Calendar size={12} />
         {formatPeriodLabel(monthRange.from, monthRange.to)}
       </p>
     </section>
@@ -453,7 +463,7 @@ function MobileFilters({
 function MobileFilterField({ label, children }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold text-slate-600 dark:text-slate-300">{label}</span>
+      <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
       {children}
     </label>
   )
@@ -481,8 +491,8 @@ function MobileDayCard({ row, onTap }) {
         'bg-fuchsia-500': statusTone === 'fuchsia',
         'bg-blue-500': statusTone === 'blue',
       })} />
-      <div className="flex items-center gap-3 px-4 py-3.5 pl-5">
-        <div className={clsx('grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-center', {
+      <div className="flex items-center gap-3 px-3.5 py-3 pl-4">
+        <div className={clsx('grid h-13 w-13 shrink-0 place-items-center rounded-xl text-center', {
           'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40': statusTone === 'green',
           'bg-amber-50 text-amber-700 dark:bg-amber-950/40': statusTone === 'orange',
           'bg-yellow-50 text-yellow-700 dark:bg-yellow-950/40': statusTone === 'yellow',
@@ -493,25 +503,25 @@ function MobileDayCard({ row, onTap }) {
           'bg-blue-50 text-blue-700 dark:bg-blue-950/40': statusTone === 'blue',
         })}>
           <div>
-            <p className="text-sm font-bold">{monthShort(row.attendance_date)}</p>
-            <p className="text-2xl font-extrabold leading-none">{dayNumber(row.attendance_date)}</p>
-            <p className="mt-1 text-xs font-bold">{formatDayShort(row.attendance_date)}</p>
+            <p className="text-[10px] font-bold uppercase">{monthShort(row.attendance_date)}</p>
+            <p className="text-lg font-extrabold leading-none">{dayNumber(row.attendance_date)}</p>
+            <p className="mt-0.5 text-[10px] font-semibold">{formatDayShort(row.attendance_date)}</p>
           </div>
         </div>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <p className="truncate text-base font-extrabold text-slate-950 dark:text-white">{timeRange(row)}</p>
+            <p className="truncate text-sm font-extrabold text-slate-950 dark:text-white">{timeRange(row)}</p>
             <StatusBadge status={displayStatus} />
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+          <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
             <div>
-              <p className="text-xs font-semibold text-slate-500">Working Hours</p>
-              <p className="mt-0.5 font-extrabold text-slate-900 dark:text-white">{formatWorkHours(row.work_minutes)}</p>
+              <p className="text-[10px] font-semibold text-slate-400">Working Hours</p>
+              <p className="font-bold text-slate-900 dark:text-white">{formatWorkHours(row.work_minutes)}</p>
             </div>
             <div>
-              <p className="text-xs font-semibold text-slate-500">Late Check In</p>
-              <p className={clsx('mt-0.5 font-extrabold', row.late_minutes > 0 ? 'text-rose-500' : 'text-slate-900 dark:text-white')}>
+              <p className="text-[10px] font-semibold text-slate-400">Late Check In</p>
+              <p className={clsx('font-bold', row.late_minutes > 0 ? 'text-rose-500' : 'text-slate-900 dark:text-white')}>
                 {row.late_minutes > 0 ? `${row.late_minutes}m` : '0m'}
               </p>
             </div>

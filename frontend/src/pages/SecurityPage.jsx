@@ -40,6 +40,7 @@ import TelegramNotificationSettings from '../components/settings/TelegramNotific
 import LateRulesSettings from '../components/settings/LateRulesSettings'
 import BonusRulesSettings from '../components/settings/BonusRulesSettings'
 import AssignPermissionTypeModal, { PERM_COLORS, EMPTY_PERM_FORM } from '../components/settings/AssignPermissionTypeModal'
+import { setLocationLanguage } from '../utils/geocode'
 import PermissionTypesPage from './PermissionTypesPage'
 
 const settingsSections = [
@@ -54,9 +55,6 @@ const settingsSections = [
   { id: 'gps', label: 'GPS & Tracking', icon: Wifi },
   { id: 'qr', label: 'QR Attendance', icon: QrCode },
   { id: 'telegram', label: 'Telegram Notifications', icon: Send },
-  { id: 'email', label: 'Email Notifications', icon: Mail },
-  { id: 'maps', label: 'Google Maps API', icon: Map },
-  { id: 'r2', label: 'Cloudflare R2 Storage', icon: Cloud },
   { id: 'security', label: 'Security Settings', icon: ShieldCheck },
 ]
 
@@ -73,6 +71,7 @@ export default function SecurityPage({ user, refresh }) {
   const active = settingsSections.find((section) => section.id === activeSection) || settingsSections[0]
   const filteredSections = settingsSections
   const isStandaloneSection = STANDALONE_SECTIONS.has(activeSection)
+  const isSaveableSection = SAVEABLE_SECTIONS.has(activeSection)
 
   const showNotice = (text, ok = true) => {
     setNotice({ text, ok })
@@ -107,27 +106,9 @@ export default function SecurityPage({ user, refresh }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-950 dark:text-white">Settings</h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Configure attendance, tracking, integrations, permissions, and system security.</p>
-        </div>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <button
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-60"
-            onClick={saveSettings}
-            disabled={saving || loadingSettings}
-            type="button"
-          >
-            <Save size={17} />
-            {saving ? 'Saving...' : 'Save Changes'}
-          </button>
-        </div>
-      </div>
-
+    <div className="space-y-4">
       {notice.text && (
-        <div className={clsx('rounded-lg border px-4 py-3 text-sm font-semibold',
+        <div className={clsx('rounded-xl border px-4 py-2.5 text-xs font-bold',
           notice.ok
             ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200'
             : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200',
@@ -136,34 +117,46 @@ export default function SecurityPage({ user, refresh }) {
         </div>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[300px_1fr]">
-        <aside className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
-            <p className="text-sm font-bold uppercase tracking-wide text-slate-400">Settings Menu</p>
-          </div>
-          <nav className="max-h-[calc(100vh-15rem)] overflow-y-auto p-2">
+      {/* Mobile / Tablet quick section switcher */}
+      <div className="flex gap-1.5 overflow-x-auto pb-1 xl:hidden">
+        {filteredSections.map((section) => (
+          <button
+            key={section.id}
+            type="button"
+            onClick={() => setActiveSection(section.id)}
+            className={clsx(
+              'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition',
+              activeSection === section.id
+                ? 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300'
+                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300',
+            )}
+          >
+            <section.icon size={14} />
+            {section.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[225px_1fr]">
+        <aside className="hidden h-fit overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-2 shadow-2xs dark:border-slate-800 dark:bg-slate-900 xl:block">
+          <p className="px-3 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Settings</p>
+          <nav className="max-h-[calc(100vh-13rem)] space-y-0.5 overflow-y-auto">
             {filteredSections.map((section) => (
               <button
                 key={section.id}
                 className={clsx(
-                  'flex w-full items-center justify-between rounded-lg px-3 py-3 text-left text-sm font-semibold transition',
+                  'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold transition',
                   activeSection === section.id
-                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                    ? 'bg-blue-50 font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
                     : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white',
                 )}
                 onClick={() => setActiveSection(section.id)}
                 type="button"
               >
-                <span className="flex items-center gap-3">
-                  <section.icon size={18} />
-                  {section.label}
-                </span>
-                <ChevronRight size={16} className={activeSection === section.id ? 'text-emerald-500' : 'text-slate-300'} />
+                <section.icon size={15} className={activeSection === section.id ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'} />
+                <span className="truncate">{section.label}</span>
               </button>
             ))}
-            {filteredSections.length === 0 && (
-              <p className="px-3 py-6 text-center text-sm font-medium text-slate-500 dark:text-slate-400">No settings found.</p>
-            )}
           </nav>
         </aside>
 
@@ -172,24 +165,35 @@ export default function SecurityPage({ user, refresh }) {
             'min-w-0 overflow-hidden',
             isStandaloneSection
               ? 'bg-transparent'
-              : 'rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900',
+              : 'rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900',
           )}
         >
           {!isStandaloneSection && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-5 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
               <div className="flex items-center gap-3">
-                <div className="grid h-11 w-11 place-items-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300">
-                  <active.icon size={21} />
+                <div className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300">
+                  <active.icon size={17} />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-slate-950 dark:text-white">{active.label}</h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Manage {active.label.toLowerCase()} for the attendance platform.</p>
+                  <h3 className="text-sm font-bold text-slate-950 dark:text-white">{active.label}</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Manage {active.label.toLowerCase()} for the attendance platform.</p>
                 </div>
               </div>
+              {isSaveableSection && (
+                <button
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-bold text-white shadow-2xs transition hover:bg-blue-700 disabled:opacity-60"
+                  onClick={saveSettings}
+                  disabled={saving || loadingSettings}
+                  type="button"
+                >
+                  <Save size={14} />
+                  {saving ? 'Saving...' : 'Save Changes'}
+                </button>
+              )}
             </div>
           )}
 
-          <div className={clsx(isStandaloneSection ? '' : 'space-y-5 p-5')}>
+          <div className={clsx(isStandaloneSection ? '' : 'space-y-4 p-4 sm:p-5')}>
             {loadingSettings && !isStandaloneSection
               ? <p className="text-sm text-slate-500 dark:text-slate-400">Loading settings...</p>
               : renderSettingsContent(activeSection, showNotice, settings, updateSetting, refresh, user)}
@@ -214,9 +218,6 @@ function renderSettingsContent(section, notify, settings, updateSetting, refresh
     case 'qr':         return <QrAttendance notify={notify} />
     case 'permission-types': return <PermissionTypesPage />
     case 'telegram':   return <TelegramNotificationSettings notify={notify} />
-    case 'email':      return <EmailNotifications />
-    case 'maps':       return <GoogleMapsSettings />
-    case 'r2':         return <CloudflareR2Settings />
     case 'security':   return <SecuritySettings {...sp} />
     default:           return <GeneralSettings {...sp} />
   }
@@ -692,8 +693,8 @@ function OfficeLocations({ notify }) {
         <Field label="Latitude" placeholder="Latitude" />
         <Field label="Longitude" placeholder="Longitude" />
       </div>
-      <button className="inline-flex h-10 items-center gap-2 rounded-lg border border-emerald-200 px-4 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:text-emerald-300 dark:hover:bg-emerald-950/30" onClick={() => notify('Office location row is ready. Connect backend endpoint to create more branches.')} type="button">
-        <MapPin size={16} />
+      <button className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 text-xs font-bold text-blue-700 transition hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-300" onClick={() => notify('Office location row is ready. Connect backend endpoint to create more branches.')} type="button">
+        <MapPin size={14} />
         Add Office Location
       </button>
     </SettingsCard>
@@ -701,13 +702,45 @@ function OfficeLocations({ notify }) {
 }
 
 function GpsTracking({ settings, onUpdate }) {
+  const locationLang = settings?.gps_location_language === 'km' ? 'km' : 'en'
+
   return (
-    <SettingsCard title="GPS & Tracking" description="Control location tracking and fake GPS protection.">
+    <SettingsCard title="GPS & Tracking" description="Control location tracking, address language, and fake GPS protection.">
       <div className="grid gap-3 md:grid-cols-2">
         <ToggleRow title="Enable Current Location Tracking" description="Capture current location during attendance events." settingKey="gps_location_tracking" settings={settings} onUpdate={onUpdate} />
         <ToggleRow title="Fake GPS Detection" description="Flag suspicious GPS accuracy and movement." settingKey="gps_fake_detection" settings={settings} onUpdate={onUpdate} />
         <ToggleRow title="Background Tracking" description="Allow route points during outdoor sales visits." settingKey="gps_background_tracking" settings={settings} onUpdate={onUpdate} />
         <ToggleRow title="Live Location Tracking" description="Show latest employee location on dashboard map." settingKey="gps_live_tracking" settings={settings} onUpdate={onUpdate} />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-slate-700 dark:bg-slate-800/40">
+        <div>
+          <p className="text-sm font-bold text-slate-900 dark:text-white">Current Location Language</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Choose whether detected GPS addresses display in English or Khmer.</p>
+        </div>
+        <div className="inline-grid grid-cols-2 gap-1 rounded-lg bg-slate-200/80 p-1 dark:bg-slate-900">
+          {[
+            { id: 'en', label: 'English' },
+            { id: 'km', label: 'Khmer (ខ្មែរ)' },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => {
+                setLocationLanguage(opt.id)
+                onUpdate('gps_location_language', opt.id)
+              }}
+              className={clsx(
+                'h-8 rounded-md px-3 text-xs font-bold transition',
+                locationLang === opt.id
+                  ? 'bg-white text-blue-700 shadow-2xs dark:bg-slate-800 dark:text-blue-300'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </div>
     </SettingsCard>
   )
@@ -726,8 +759,8 @@ function QrAttendance({ notify }) {
       <SettingsCard title="QR Attendance" description="Configure rotating QR codes for office attendance.">
         <ToggleRow title="Enable QR Attendance" description="Require QR scan before office check-in." enabled />
         <Field label="QR Refresh Time" suffix="seconds" type="number" placeholder="60" />
-        <button className="inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700" onClick={generateQr} type="button">
-          <RefreshCcw size={16} />
+        <button className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-bold text-white transition hover:bg-blue-700" onClick={generateQr} type="button">
+          <RefreshCcw size={14} />
           Generate QR
         </button>
       </SettingsCard>
@@ -739,46 +772,6 @@ function QrAttendance({ notify }) {
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Code #{String(qrSeed).slice(-6)}</p>
       </div>
     </div>
-  )
-}
-
-function EmailNotifications() {
-  return (
-    <SettingsCard title="Email Notifications" description="Configure email delivery for reports and important alerts.">
-      <div className="grid gap-4 md:grid-cols-2">
-        <Field label="SMTP Host" placeholder="smtp.your-domain.com" />
-        <Field label="SMTP Port" placeholder="587" />
-        <Field label="Sender Email" placeholder="noreply@your-domain.com" />
-        <Field label="Sender Name" placeholder="Sender name" />
-      </div>
-      <ToggleRow title="Send Daily Attendance Summary" description="Email managers every evening." enabled />
-    </SettingsCard>
-  )
-}
-
-function GoogleMapsSettings() {
-  return (
-    <SettingsCard title="Google Maps API" description="Power live maps, route history, and GPS radius preview.">
-      <Field label="Google Maps API Key" type="password" placeholder="API key" />
-      <ToggleRow title="Route Tracking" description="Draw employee outdoor sales route history." enabled />
-      <div className="grid min-h-44 place-items-center rounded-lg border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-950">
-        GPS Radius Preview
-      </div>
-    </SettingsCard>
-  )
-}
-
-function CloudflareR2Settings() {
-  return (
-    <SettingsCard title="Cloudflare R2 Storage" description="Store attendance selfies and customer visit photos.">
-      <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Access Key" type="password" placeholder="Access key" />
-        <Field label="Secret Key" type="password" placeholder="Secret key" />
-        <Field label="Bucket Name" placeholder="Bucket name" />
-        <Field label="Public URL" placeholder="https://..." />
-        <Field label="Upload Limit" suffix="MB" type="number" placeholder="4" />
-      </div>
-    </SettingsCard>
   )
 }
 
@@ -843,12 +836,12 @@ function AboutSystem() {
 
 function SettingsCard({ title, description, children }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <div className="mb-5">
-        <h4 className="text-base font-bold text-slate-950 dark:text-white">{title}</h4>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{description}</p>
+    <div className="rounded-xl border border-slate-200/75 bg-slate-50/30 p-4 dark:border-slate-800 dark:bg-slate-950/30">
+      <div className="mb-3">
+        <h4 className="text-sm font-bold text-slate-950 dark:text-white">{title}</h4>
+        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{description}</p>
       </div>
-      <div className="space-y-4">{children}</div>
+      <div className="space-y-3">{children}</div>
     </div>
   )
 }
@@ -861,10 +854,10 @@ function Field({ label, type = 'text', defaultValue = '', value, onChange, place
 
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">{label}</span>
-      <div className="flex overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm focus-within:border-emerald-500 focus-within:ring-4 focus-within:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950">
-        <input className="h-11 min-w-0 flex-1 bg-transparent px-3 text-sm outline-none dark:text-white" type={type} placeholder={placeholder} {...inputProps} />
-        {suffix && <span className="grid place-items-center border-l border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-900">{suffix}</span>}
+      <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">{label}</span>
+      <div className="flex overflow-hidden rounded-lg border border-slate-200 bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-950">
+        <input className="h-9 min-w-0 flex-1 bg-transparent px-3 text-xs font-semibold outline-none dark:text-white" type={type} placeholder={placeholder} {...inputProps} />
+        {suffix && <span className="grid place-items-center border-l border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-900">{suffix}</span>}
       </div>
     </label>
   )
@@ -878,8 +871,8 @@ function SelectField({ label, defaultValue = '', value, onChange, placeholder = 
 
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">{label}</span>
-      <select className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white" {...selectProps}>
+      <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">{label}</span>
+      <select className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white" {...selectProps}>
         <option value="">{placeholder}</option>
         {options.map((option, index) => <option key={values?.[index] || option} value={values?.[index] || option}>{option}</option>)}
       </select>
@@ -946,13 +939,13 @@ function ToggleRow({ title, description, enabled = false, settingKey, settings, 
     : () => setLocalChecked((v) => !v)
 
   return (
-    <div className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
+    <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900">
       <div>
-        <p className="font-semibold text-slate-900 dark:text-white">{title}</p>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{description}</p>
+        <p className="text-xs font-bold text-slate-900 dark:text-white">{title}</p>
+        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{description}</p>
       </div>
-      <button className={clsx('relative h-7 w-12 shrink-0 rounded-full transition', checked ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700')} onClick={toggle} type="button" aria-pressed={checked}>
-        <span className={clsx('absolute top-1 h-5 w-5 rounded-full bg-white shadow transition', checked ? 'left-6' : 'left-1')} />
+      <button className={clsx('relative h-5 w-9 shrink-0 rounded-full transition', checked ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700')} onClick={toggle} type="button" aria-pressed={checked}>
+        <span className={clsx('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition', checked ? 'left-4.5' : 'left-0.5')} />
       </button>
     </div>
   )
@@ -1022,14 +1015,15 @@ function PayrollSettingsPanel({ user, notify }) {
   }
 
   return (
-    <div className="space-y-6 pb-8">
-      <div>
-        <h2 className="text-2xl font-bold text-slate-950 dark:text-white">Payroll Settings</h2>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Bonuses and deductions flow into payroll when enabled in Late Rules and Bonus Rules.
-        </p>
-      </div>
-      <SettingsCard title="Payroll History Security" description="Require a Payroll PIN before any user can view Payroll History. Super Admin controls this lock.">
+    <div className="space-y-4">
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-4">
+          <h2 className="text-base font-bold text-slate-950 dark:text-white">Payroll Settings</h2>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            Bonuses and deductions flow into payroll when enabled in Late Rules and Bonus Rules.
+          </p>
+        </div>
+        <SettingsCard title="Payroll History Security" description="Require a Payroll PIN before any user can view Payroll History. Super Admin controls this lock.">
         {loading ? (
           <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Loading payroll security...</p>
         ) : (
@@ -1077,9 +1071,9 @@ function PayrollSettingsPanel({ user, notify }) {
                 type="button"
                 onClick={savePayrollSecurity}
                 disabled={!isSuperAdmin || saving}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-bold text-white shadow-2xs transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <ShieldCheck size={17} />
+                <ShieldCheck size={15} />
                 {saving ? 'Saving...' : 'Save Payroll Security'}
               </button>
             </div>
@@ -1089,13 +1083,14 @@ function PayrollSettingsPanel({ user, notify }) {
           </>
         )}
       </SettingsCard>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-sm font-bold text-slate-900 dark:text-white">Late deductions</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs font-bold text-slate-900 dark:text-white">Late deductions</p>
           <p className="mt-1 text-xs text-slate-500">Settings → Late Deduction Rules → Include in Payroll</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-sm font-bold text-slate-900 dark:text-white">Employee bonuses</p>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs font-bold text-slate-900 dark:text-white">Employee bonuses</p>
           <p className="mt-1 text-xs text-slate-500">Settings → Bonus Rules → Include in Payroll</p>
         </div>
       </div>

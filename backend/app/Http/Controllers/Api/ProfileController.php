@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\ImageUploadService;
+use App\Services\TelegramNotificationService;
 use App\Services\UserActivityService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class ProfileController extends Controller
 {
@@ -83,5 +86,53 @@ class ProfileController extends Controller
         }
 
         return $user->fresh(['employee.department', 'employee.position', 'employee.branch', 'role.permissions']);
+    }
+
+    public function telegramConnect(Request $request, TelegramNotificationService $telegram)
+    {
+        $employee = $request->user()->employee;
+        if (! $employee) {
+            abort(422, 'No employee profile is linked to this account.');
+        }
+
+        $username = $telegram->getBotUsername();
+        if (! $username) {
+            return response()->json([
+                'message' => 'Telegram bot is not configured. Ask your administrator to set the bot token.',
+            ], 422);
+        }
+
+        $token = Str::random(24);
+        Cache::put("telegram_connect:{$token}", $employee->id, now()->addMinutes(15));
+
+        return response()->json([
+            'url' => "https://t.me/{$username}?start=connect_{$token}",
+            'bot_username' => $username,
+            'token' => $token,
+        ]);
+    }
+
+    public function telegramConnectStatus(Request $request, TelegramNotificationService $telegram)
+    {
+        $employee = $request->user()->fresh('employee')?->employee;
+        if (! $employee) {
+            abort(422, 'No employee profile is linked to this account.');
+        }
+
+        $connectToken = (string) $request->query('token', '');
+        if (! $employee->telegram_chat_id && $connectToken !== '' && (int) Cache::get("telegram_connect:{$connectToken}") === (int) $employee->id) {
+            $chatId = $telegram->pollConnectUpdate($connectToken);
+            if ($chatId) {
+                $employee->update(['telegram_chat_id' => $chatId]);
+                Cache::forget("telegram_connect:{$connectToken}");
+                $telegram->sendReply($chatId, '✅ Telegram connected to your Attendance account! You will now receive personal alerts here.');
+                $employee->refresh();
+            }
+        }
+
+        return response()->json([
+            'connected' => filled($employee->telegram_chat_id),
+            'telegram_chat_id' => $employee->telegram_chat_id,
+        ]);
     }
 }

@@ -33,27 +33,53 @@ class NotificationController extends Controller
 
         $data = $request->validate([
             'user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'user_ids' => ['nullable', 'array'],
+            'user_ids.*' => ['integer', 'exists:users,id'],
             'title' => ['required', 'string', 'max:160'],
             'message' => ['required', 'string', 'max:2000'],
             'type' => ['nullable', 'string', 'max:80'],
         ]);
 
-        $target = ! empty($data['user_id'])
-            ? User::query()->with('employee')->findOrFail($data['user_id'])
-            : null;
+        $userIds = collect($data['user_ids'] ?? [])
+            ->when(! empty($data['user_id']), fn ($c) => $c->push((int) $data['user_id']))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        if ($userIds->isNotEmpty()) {
+            $targets = User::query()->with('employee')->whereIn('id', $userIds)->get();
+            $created = $targets->map(function (User $target) use ($data, $request, $telegram) {
+                $notification = Notification::create([
+                    'user_id' => $target->id,
+                    'type' => $data['type'] ?? 'admin_message',
+                    'title' => $data['title'],
+                    'message' => $data['message'],
+                    'payload' => [
+                        'sent_by' => $request->user()->id,
+                        'target' => 'user',
+                    ],
+                ])->load(['user.employee']);
+
+                $this->sendTelegramPrivateCopies($telegram, $notification, $target);
+
+                return $notification;
+            });
+
+            return $created->count() === 1 ? $created->first() : response()->json(['data' => $created], 201);
+        }
 
         $notification = Notification::create([
-            'user_id' => $target?->id,
+            'user_id' => null,
             'type' => $data['type'] ?? 'admin_message',
             'title' => $data['title'],
             'message' => $data['message'],
             'payload' => [
                 'sent_by' => $request->user()->id,
-                'target' => $target ? 'user' : 'all',
+                'target' => 'all',
             ],
         ])->load(['user.employee']);
 
-        $this->sendTelegramPrivateCopies($telegram, $notification, $target);
+        $this->sendTelegramPrivateCopies($telegram, $notification, null);
 
         return $notification;
     }

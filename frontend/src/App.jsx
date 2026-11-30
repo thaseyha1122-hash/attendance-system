@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useJsApiLoader } from '@react-google-maps/api'
 import {
   Activity,
+  Award,
   Bell,
   BriefcaseBusiness,
   Building2,
@@ -53,6 +54,10 @@ import AttendanceHistoryPage from './pages/AttendanceHistoryPage'
 import MyAttendanceReportsPage from './pages/MyAttendanceReportsPage'
 import EmployeeMonthlyReportPage from './pages/EmployeeMonthlyReportPage'
 import EmployeeDashboardPage from './pages/EmployeeDashboardPage'
+import EmployeePerformancePage from './pages/EmployeePerformancePage'
+import CertificatesPage from './pages/CertificatesPage'
+import MyCertificatesPage from './pages/MyCertificatesPage'
+import CertificateVerifyPage from './pages/CertificateVerifyPage'
 import PayrollHistoryPage from './pages/PayrollHistoryPage'
 import LoginPage from './pages/LoginPage'
 import MobileNav from './components/layout/MobileNav'
@@ -66,6 +71,7 @@ import ReportModal from './components/reports/ReportModal'
 import CountryFlag from './components/shared/CountryFlag'
 import { LoadingScreen } from './components/shared/UI'
 import { applyDocumentBranding } from './utils/branding'
+import { setLocationLanguage } from './utils/geocode'
 import { canAccess, formatTime, userDisplayName } from './utils/format'
 
 const sidebarMainItems = [
@@ -78,6 +84,7 @@ const sidebarMainItems = [
 
 const reportSubItems = [
   { label: 'Employee Dashboard', target: 'Employee Dashboard', activeTargets: ['Employee Dashboard', 'Attendance Dashboard'], permissions: ['employee_report.view_all', 'reports.attendance.view_all', 'attendance.view_all'] },
+  { label: 'Employee Performance', target: 'Employee Performance', activeTargets: ['Employee Performance'], permissions: ['employee_report.view_all', 'reports.attendance.view_all', 'attendance.view_all'] },
   { label: 'Employee Monthly Report', target: 'Employee Monthly Report', activeTargets: ['Employee Monthly Report', 'Monthly Report'], permissions: ['employee_report.view_all', 'employee_report.view_own'] },
   { label: 'Payroll History', target: 'Payroll History', activeTargets: ['Payroll History'], permissions: ['payroll.view_all', 'payroll.view_own', 'payroll.create', 'payroll.update'] },
   { label: 'Place Visit Report', target: 'Place Visit Report', activeTargets: ['Place Visit Report'], permissions: ['reports.view_all', 'reports.view_own', 'visits.view', 'visits.manage', 'visits.create'] },
@@ -85,7 +92,16 @@ const reportSubItems = [
   { label: 'Hotel Report', target: 'Hotel Report', activeTargets: ['Hotel Report'], permissions: ['reports.view_all', 'reports.view_own', 'visits.view', 'visits.manage', 'visits.create'] },
 ]
 
-const REPORTS_TARGETS = new Set(['Employee Dashboard', 'Attendance Dashboard', 'Employee Monthly Report', 'Monthly Report', 'Payroll History', 'Place Visit Report', 'Meal Report', 'Hotel Report'])
+const REPORTS_TARGETS = new Set(['Employee Dashboard', 'Attendance Dashboard', 'Employee Performance', 'Employee Monthly Report', 'Monthly Report', 'Payroll History', 'Place Visit Report', 'Meal Report', 'Hotel Report'])
+
+const certificateSubItems = [
+  { label: 'Certificate Templates', target: 'Certificate Templates', activeTargets: ['Certificate Templates'], permissions: ['certificates.view_all', 'certificates.manage', 'certificates.approve'] },
+  { label: 'Issued Certificates', target: 'Issued Certificates', activeTargets: ['Issued Certificates'], permissions: ['certificates.view_all', 'certificates.manage', 'certificates.approve'] },
+  { label: 'Create Certificate', target: 'Create Certificate', activeTargets: ['Create Certificate'], permissions: ['certificates.manage'] },
+  { label: 'My Certificates', target: 'My Certificates', activeTargets: ['My Certificates'], permissions: ['certificates.view_own'] },
+]
+
+const CERTIFICATE_TARGETS = new Set(['Certificate Templates', 'Issued Certificates', 'Create Certificate', 'My Certificates'])
 
 const attendanceSubItems = [
   { label: 'Attendance Records', target: 'Attendance History', activeTargets: ['Attendance History', 'Admin Attendance Reports'], permissions: ['attendance.view_all', 'reports.attendance.view_all'] },
@@ -165,6 +181,11 @@ const translations = {
     'Employee ID': 'លេខសម្គាល់បុគ្គលិក',
     'Employee Monthly Report': 'របាយការណ៍បុគ្គលិកប្រចាំខែ',
     'Employee Panel': 'ផ្ទាំងបុគ្គលិក',
+    'Certificate Templates': 'គំរូវិញ្ញាបនបត្រ',
+    'Certificates & Recognition': 'វិញ្ញាបនបត្រ និងការទទួលស្គាល់',
+    'Issued Certificates': 'វិញ្ញាបនបត្រដែលបានចេញ',
+    'Create Certificate': 'បង្កើតវិញ្ញាបនបត្រ',
+    'My Certificates': 'វិញ្ញាបនបត្ររបស់ខ្ញុំ',
     'Employee self-service dashboard': 'ផ្ទាំងសេវាកម្មខ្លួនឯងរបស់បុគ្គលិក',
     'Employee': 'បុគ្គលិក',
     'Employees': 'បុគ្គលិក',
@@ -862,6 +883,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
   const [attendanceOpen, setAttendanceOpen] = useState(false)
   const [permissionOpen, setPermissionOpen] = useState(false)
   const [reportsOpen, setReportsOpen] = useState(false)
+  const [certificatesOpen, setCertificatesOpen] = useState(false)
   const [rolesOpen, setRolesOpen] = useState(false)
   const [dark, setDark] = useState(() => localStorage.getItem('attendance_theme') === 'dark')
   const [language, setLanguage] = useState(() => normalizeLanguage(localStorage.getItem(LANGUAGE_KEY)))
@@ -875,6 +897,8 @@ function AppShell({ isLoaded, initialBranding = {} }) {
   const [editingEmployee, setEditingEmployee] = useState(null)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false)
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
   const [quickSearchOpen, setQuickSearchOpen] = useState(false)
   const [quickSearchQuery, setQuickSearchQuery] = useState('')
   const [payrollHistoryMonth, setPayrollHistoryMonth] = useState(null)
@@ -990,6 +1014,9 @@ function AppShell({ isLoaded, initialBranding = {} }) {
 
   useEffect(() => {
     applyDocumentBranding(data.appSettings || {})
+    if (data.appSettings?.gps_location_language) {
+      setLocationLanguage(data.appSettings.gps_location_language)
+    }
   }, [data.appSettings])
 
   useEffect(() => {
@@ -1028,10 +1055,21 @@ function AppShell({ isLoaded, initialBranding = {} }) {
   }, [])
 
   const handleLogout = async () => {
-    await authService.logout()
-    localStorage.removeItem(ACTIVE_PAGE_KEY)
-    setUser(null)
-    setActive('Dashboard')
+    setLoggingOut(true)
+    try {
+      await authService.logout()
+      localStorage.removeItem(ACTIVE_PAGE_KEY)
+      setUser(null)
+      setActive('Dashboard')
+    } finally {
+      setLoggingOut(false)
+      setLogoutConfirmOpen(false)
+    }
+  }
+
+  const requestLogout = () => {
+    setProfileMenuOpen(false)
+    setLogoutConfirmOpen(true)
   }
 
   const toggleTheme = () => {
@@ -1101,7 +1139,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
     openPayrollHistoryPage,
     setModal,
     setEditingEmployee,
-    onLogout: handleLogout,
+    onLogout: requestLogout,
     onProfileUpdated: refreshUser,
     language,
     t: (label) => translate(language, label),
@@ -1115,6 +1153,9 @@ function AppShell({ isLoaded, initialBranding = {} }) {
   const filteredReportSubItems = reportSubItems.filter((item) => canAccess(user, item.permissions))
   const isReportsGroupActive = REPORTS_TARGETS.has(active)
   const isReportsExpanded = reportsOpen || isReportsGroupActive
+  const filteredCertificateSubItems = certificateSubItems.filter((item) => canAccess(user, item.permissions))
+  const isCertificatesGroupActive = CERTIFICATE_TARGETS.has(active)
+  const isCertificatesExpanded = certificatesOpen || isCertificatesGroupActive
   const filteredRolePermissionSubItems = rolePermissionSubItems.filter((item) => canAccess(user, item.permissions))
   const isRolesGroupActive = ROLE_PERMISSION_TARGETS.has(active)
   const isRolesExpanded = rolesOpen || isRolesGroupActive
@@ -1138,6 +1179,9 @@ function AppShell({ isLoaded, initialBranding = {} }) {
     })
     filteredReportSubItems.forEach((sub) => {
       items.push({ label: sub.label, target: sub.target, section: 'Reports', icon: FileText })
+    })
+    filteredCertificateSubItems.forEach((sub) => {
+      items.push({ label: sub.label, target: sub.target, section: 'Certificates & Recognition', icon: Award })
     })
     filteredAttendanceSubItems.forEach((sub) => {
       items.push({ label: sub.label, target: sub.target, section: 'Attendance', icon: Clock })
@@ -1198,6 +1242,11 @@ function AppShell({ isLoaded, initialBranding = {} }) {
     'Monthly Report': <EmployeeMonthlyReportPage {...props} />,
     'Employee Dashboard': <EmployeeDashboardPage {...props} />,
     'Attendance Dashboard': <EmployeeDashboardPage {...props} />,
+    'Employee Performance': <EmployeePerformancePage {...props} />,
+    'Certificate Templates': <CertificatesPage {...props} initialTab="templates" />,
+    'Issued Certificates': <CertificatesPage {...props} initialTab="issued" />,
+    'Create Certificate': <CertificatesPage {...props} initialTab="create" />,
+    'My Certificates': <MyCertificatesPage {...props} />,
     'Payroll History': <PayrollHistoryPage {...props} initialMonth={payrollHistoryMonth} />,
     'Place Visit Report': <ActivityReportPage {...props} type="place" />,
     'Meal Report': <ActivityReportPage {...props} type="meal" />,
@@ -1216,6 +1265,13 @@ function AppShell({ isLoaded, initialBranding = {} }) {
     'Outdoor Sales': <OutdoorSalesPage {...props} />,
     Reports: <ReportsPage {...props} />,
     Security: <SecurityPage refresh={() => loadRealData(user)} />,
+  }
+
+  const verifyCertToken = typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('verify_certificate')
+    : null
+  if (verifyCertToken) {
+    return <CertificateVerifyPage token={verifyCertToken} />
   }
 
   if (authLoading) return <LoadingScreen />
@@ -1432,6 +1488,38 @@ function AppShell({ isLoaded, initialBranding = {} }) {
                     onClick={() => {
                       setActive(subItem.target)
                       setReportsOpen(true)
+                      setSidebarOpen(false)
+                    }}
+                  />
+                ))}
+              </SidebarAccordion>
+            )}
+
+            {filteredCertificateSubItems.length > 0 && (
+              <SidebarAccordion
+                label={translate(language, 'Certificates & Recognition')}
+                icon={Award}
+                isOpen={isCertificatesExpanded}
+                isActiveGroup={isCertificatesGroupActive}
+                collapsed={isDesktopCollapsed}
+                onToggle={() => {
+                  if (isDesktopCollapsed) {
+                    setSidebarCollapsed(false)
+                    setCertificatesOpen(true)
+                  } else {
+                    setCertificatesOpen((v) => !v)
+                  }
+                }}
+              >
+                {filteredCertificateSubItems.map((subItem) => (
+                  <SidebarGroupItem
+                    key={subItem.target}
+                    label={subItem.label}
+                    language={language}
+                    isActive={subItem.activeTargets.includes(active)}
+                    onClick={() => {
+                      setActive(subItem.target)
+                      setCertificatesOpen(true)
                       setSidebarOpen(false)
                     }}
                   />
@@ -1808,7 +1896,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
                       <div className="border-t border-slate-100 pt-1 dark:border-slate-800">
                         <button
                           className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
-                          onClick={handleLogout}
+                          onClick={requestLogout}
                           type="button"
                           role="menuitem"
                         >
@@ -1824,6 +1912,47 @@ function AppShell({ isLoaded, initialBranding = {} }) {
           </header>
 
           {/* Quick Command Search Modal (Ctrl + K) */}
+          {logoutConfirmOpen && (
+            <div
+              className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+              onClick={() => { if (!loggingOut) setLogoutConfirmOpen(false) }}
+            >
+              <div
+                className="w-full max-w-sm overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
+                    <LogOut size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-950 dark:text-white">{translate(language, 'Logout')}</h3>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Are you sure you want to log out of your account?</p>
+                  </div>
+                </div>
+                <div className="mt-5 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={loggingOut}
+                    onClick={() => setLogoutConfirmOpen(false)}
+                    className="h-9 rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loggingOut}
+                    onClick={handleLogout}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-rose-600 px-4 text-xs font-bold text-white transition hover:bg-rose-700 disabled:opacity-60"
+                  >
+                    <LogOut size={14} />
+                    {loggingOut ? 'Logging out…' : translate(language, 'Logout')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {quickSearchOpen && (
             <div
               className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/50 p-4 pt-20 backdrop-blur-xs"
@@ -1898,7 +2027,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
             </div>
           )}
 
-          <section className="space-y-5 p-5 pb-28 sm:space-y-6 sm:p-8 lg:pb-8">
+          <section className="space-y-4 px-2.5 py-3 pb-28 sm:space-y-6 sm:p-8 lg:pb-8">
             {pages[active]}
           </section>
           <MobileNav

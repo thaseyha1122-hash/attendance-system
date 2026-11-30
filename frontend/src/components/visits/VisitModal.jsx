@@ -6,10 +6,11 @@ import {
 import clsx from 'clsx'
 import { api } from '../../services/api'
 import { apiError } from '../../utils/format'
+import { getLocationLanguage } from '../../utils/geocode'
 import { compressImageForUpload } from '../../utils/imageCapture'
 
 const inputCls =
-  'w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white'
+  'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white'
 
 export default function VisitModal({ onClose, onSaved }) {
   const [form, setForm] = useState({ customer_name: '', phone: '', store_name: '' })
@@ -45,9 +46,10 @@ export default function VisitModal({ onClose, onSaved }) {
         let address = `${lat.toFixed(6)}, ${lng.toFixed(6)}`
         let province = ''
         try {
+          const lang = getLocationLanguage()
           const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,
-            { headers: { 'Accept-Language': 'en' } },
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=${lang}`,
+            { headers: { 'Accept-Language': lang } },
           )
           const data = await res.json()
           if (data.display_name) address = data.display_name
@@ -145,185 +147,180 @@ export default function VisitModal({ onClose, onSaved }) {
   const isGpsLoading = gpsStatus === 'requesting' || gpsStatus === 'geocoding'
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-950/70 backdrop-blur-sm">
-      <div className="mx-auto flex h-full w-full max-w-lg flex-col overflow-hidden bg-slate-50 dark:bg-slate-900 sm:my-auto sm:h-auto sm:max-h-[96vh] sm:rounded-3xl sm:shadow-2xl">
-
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-xs sm:items-center sm:p-4" onClick={onClose}>
+      <form
+        onSubmit={submit}
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border border-slate-200/80 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:rounded-2xl"
+      >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between bg-emerald-600 px-5 py-4">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl bg-white/20">
-              <Store size={20} className="text-white" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-white">🏪 Customer Visit</h3>
-              <p className="text-xs text-emerald-100">Complete in under 1 minute</p>
-            </div>
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200/80 px-5 py-3.5 dark:border-slate-800">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+              <Store size={16} />
+            </span>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">New Customer Visit</h3>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="grid h-9 w-9 place-items-center rounded-xl bg-white/15 text-white transition hover:bg-white/25"
+            className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
+            aria-label="Close"
           >
-            <X size={18} />
+            <X size={17} />
           </button>
         </div>
 
         {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto">
-          <form className="space-y-3 p-4 pb-8" onSubmit={submit}>
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Customer Name <span className="text-rose-500">*</span>
+              </label>
+              <input
+                className={inputCls}
+                placeholder="e.g. Sokha Chan"
+                value={form.customer_name}
+                onChange={(e) => setField('customer_name', e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Phone Number <span className="text-rose-500">*</span>
+              </label>
+              <input
+                className={inputCls}
+                type="tel"
+                placeholder="e.g. 012 345 678"
+                value={form.phone}
+                onChange={(e) => setField('phone', e.target.value)}
+              />
+            </div>
+          </div>
 
-            {/* ── Customer Information ── */}
-            <div className="overflow-hidden rounded-2xl bg-white shadow-sm dark:bg-slate-800">
-              <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-700">
-                <User size={14} className="text-emerald-600" />
-                <span className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  Customer Information
-                </span>
-              </div>
-              <div className="space-y-3 p-4">
-                <div>
-                  <label className="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                    Customer Name <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    className={inputCls}
-                    placeholder="e.g. Sokha Chan"
-                    value={form.customer_name}
-                    onChange={(e) => setField('customer_name', e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                    Phone Number <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    className={inputCls}
-                    type="tel"
-                    placeholder="e.g. 012 345 678"
-                    value={form.phone}
-                    onChange={(e) => setField('phone', e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                    Store Name
-                    <span className="ml-1 font-normal text-slate-400">(optional)</span>
-                  </label>
-                  <input
-                    className={inputCls}
-                    placeholder="e.g. Lakamo Shop"
-                    value={form.store_name}
-                    onChange={(e) => setField('store_name', e.target.value)}
-                  />
-                </div>
-              </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Store Name <span className="font-normal text-slate-400">(optional)</span>
+            </label>
+            <input
+              className={inputCls}
+              placeholder="e.g. Lakamo Shop"
+              value={form.store_name}
+              onChange={(e) => setField('store_name', e.target.value)}
+            />
+          </div>
+
+          {/* Location */}
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Location <span className="text-rose-500">*</span>
+              </label>
+              {gpsStatus === 'granted' && (
+                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">GPS Captured</span>
+              )}
             </div>
 
-            {/* ── Location ── */}
-            <div className="overflow-hidden rounded-2xl bg-white shadow-sm dark:bg-slate-800">
-              <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-700">
-                <MapPin size={14} className="text-emerald-600" />
-                <span className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  Location <span className="text-rose-500">*</span>
-                </span>
-                {gpsStatus === 'granted' && (
-                  <span className="ml-auto text-xs font-bold text-emerald-600">✅ Captured</span>
+            {gpsStatus !== 'granted' ? (
+              <button
+                type="button"
+                onClick={getLocation}
+                disabled={isGpsLoading}
+                className={clsx(
+                  'flex h-10 w-full items-center justify-center gap-2 rounded-lg border text-xs font-bold transition',
+                  gpsStatus === 'denied'
+                    ? 'border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-400'
+                    : 'border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300',
                 )}
-              </div>
-              <div className="p-4">
-                {gpsStatus !== 'granted' ? (
-                  <button
-                    type="button"
-                    onClick={getLocation}
-                    disabled={isGpsLoading}
-                    className={clsx(
-                      'flex h-14 w-full items-center justify-center gap-2.5 rounded-2xl text-sm font-bold transition',
-                      gpsStatus === 'denied'
-                        ? 'bg-rose-50 text-rose-600 ring-1 ring-rose-200 dark:bg-rose-950/30 dark:text-rose-400'
-                        : 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25 hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-70',
-                    )}
-                  >
-                    {isGpsLoading ? (
-                      <><Loader2 size={18} className="animate-spin" />{gpsStatus === 'geocoding' ? 'Getting Address…' : 'Getting GPS…'}</>
-                    ) : (
-                      <><Navigation size={18} />{gpsStatus === 'denied' ? '🔁 Retry GPS Location' : '📍 Get Current Location'}</>
-                    )}
-                  </button>
+              >
+                {isGpsLoading ? (
+                  <><Loader2 size={15} className="animate-spin" />{gpsStatus === 'geocoding' ? 'Getting Address…' : 'Getting GPS…'}</>
                 ) : (
-                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/20">
-                    <div className="mb-3 flex items-start gap-2.5">
-                      <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600" />
-                      <p className="text-sm leading-snug text-slate-700 dark:text-slate-200">{location.address}</p>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <a
-                        href={location.url} target="_blank" rel="noreferrer"
-                        className="flex items-center gap-1.5 rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300"
-                      >
-                        🛰 Open Map
-                      </a>
-                      <button type="button" onClick={resetLocation} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">Reset</button>
-                    </div>
-                  </div>
+                  <><Navigation size={15} />{gpsStatus === 'denied' ? 'Retry GPS Location' : 'Get Current Location'}</>
                 )}
-              </div>
-            </div>
-
-            {/* ── Photos ── */}
-            <div className="overflow-hidden rounded-2xl bg-white shadow-sm dark:bg-slate-800">
-              <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-700">
-                <Camera size={14} className="text-emerald-600" />
-                <span className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Photos</span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 p-4">
-                {/* Selfie slot */}
-                <PhotoSlot
-                  label="🤳 Selfie"
-                  required
-                  hint="Front camera"
-                  preview={selfiePreview}
-                  processing={processingPhoto === 'selfie'}
-                  onTake={() => setPhotoAction('selfie')}
-                  onRemove={clearSelfie}
-                />
-
-                {/* Store photo slot */}
-                <PhotoSlot
-                  label="🏬 Store Photo"
-                  required
-                  hint="Rear camera"
-                  preview={storePreview}
-                  processing={processingPhoto === 'store'}
-                  onTake={() => setPhotoAction('store')}
-                  onRemove={clearStore}
-                />
-              </div>
-
-              {/* Checklist row */}
-              <div className="flex items-center gap-5 border-t border-slate-100 px-4 py-2.5 dark:border-slate-700">
-                <CheckItem done={Boolean(selfie)} label="Selfie Captured" />
-                <CheckItem done={Boolean(storePhoto)} label="Store Photo Captured" />
-              </div>
-            </div>
-
-            {/* Error */}
-            {error && (
-              <div className="rounded-2xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-600 dark:bg-rose-950/30 dark:text-rose-400">
-                ⚠️ {error}
+              </button>
+            ) : (
+              <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/20">
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+                  <p className="flex-1 text-xs font-medium leading-relaxed text-slate-700 dark:text-slate-200">{location.address}</p>
+                </div>
+                <div className="mt-2 flex items-center justify-between pl-6">
+                  <a
+                    href={location.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:underline dark:text-emerald-300"
+                  >
+                    <MapPin size={12} /> Open Map
+                  </a>
+                  <button type="button" onClick={resetLocation} className="text-xs font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+                    Reset
+                  </button>
+                </div>
               </div>
             )}
+          </div>
 
-            {/* Submit */}
-            <button
-              type="submit"
-              disabled={saving || Boolean(processingPhoto)}
-              className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 text-base font-bold text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-60"
-            >
-              {saving ? <><Loader2 size={18} className="animate-spin" /> Saving…</> : 'Submit'}
-            </button>
-          </form>
+          {/* Photos */}
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Photos <span className="text-rose-500">*</span>
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <PhotoSlot
+                label="Selfie"
+                required
+                hint="Front camera"
+                preview={selfiePreview}
+                processing={processingPhoto === 'selfie'}
+                onTake={() => setPhotoAction('selfie')}
+                onRemove={clearSelfie}
+              />
+              <PhotoSlot
+                label="Store Photo"
+                required
+                hint="Rear camera"
+                preview={storePreview}
+                processing={processingPhoto === 'store'}
+                onTake={() => setPhotoAction('store')}
+                onRemove={clearStore}
+              />
+            </div>
+            <div className="mt-2.5 flex items-center gap-5">
+              <CheckItem done={Boolean(selfie)} label="Selfie Captured" />
+              <CheckItem done={Boolean(storePhoto)} label="Store Photo Captured" />
+            </div>
+          </div>
+
+          {/* Error */}
+          {error && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-600 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-400">
+              {error}
+            </div>
+          )}
         </div>
-      </div>
+
+        {/* Footer */}
+        <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-slate-200/80 px-5 py-3.5 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="h-9 rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving || Boolean(processingPhoto)}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+          >
+            {saving ? <><Loader2 size={14} className="animate-spin" /> Saving…</> : 'Save Visit'}
+          </button>
+        </div>
+      </form>
 
       {/* ── Hidden native file inputs ── */}
       <input ref={selfieCamRef} type="file" accept="image/*" capture="user"

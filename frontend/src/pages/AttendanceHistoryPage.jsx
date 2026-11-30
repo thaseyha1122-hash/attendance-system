@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BarChart3, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Clock,
-  Download, Eye, Image, ListFilter, LogOut, MapPin, Pencil, RefreshCw,
+  Download, Eye, FileSpreadsheet, FileText, Image, ListFilter, LogOut, MapPin, Pencil, RefreshCw,
   Search, UserMinus, Users, X,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { api } from '../services/api'
 import { ReportDetailModal, ReportRecordCard, ResponsiveReportTable } from '../components/reports/ResponsiveReportTable'
-import { attendanceLocationMapUrl, employeeFullName, initials } from '../utils/format'
+import { attendanceLocationMapUrl, canAccess, employeeFullName, initials } from '../utils/format'
 import EditAttendanceModal from '../components/attendance/EditAttendanceModal'
 import AdminAttendanceReportsPage from './AdminAttendanceReportsPage'
 
@@ -72,6 +72,9 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
   const [editingAttendance, setEditing]   = useState(null)
   const [photoPreview, setPhotoPreview]   = useState(null)
   const [detailItem, setDetailItem]       = useState(null)
+  const [reportExporting, setReportExporting] = useState(false)
+  const reportRef = useRef(null)
+  const canExportReports = canAccess(user, ['reports.attendance.export', 'reports.attendance.view_all', 'attendance.view_all'])
 
   const todayStr = localDateString()
   const yesterdayStr = useMemo(() => {
@@ -287,7 +290,7 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
           </button>
         </div>
 
-        {activeTab === 'daily' && (
+        {activeTab === 'daily' ? (
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -306,11 +309,31 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
               Refresh
             </button>
           </div>
+        ) : canExportReports && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => reportRef.current?.exportExcel?.()}
+              disabled={reportExporting}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-60"
+            >
+              <FileSpreadsheet size={14} />
+              {reportExporting ? 'Exporting…' : 'Export Excel'}
+            </button>
+            <button
+              type="button"
+              onClick={() => reportRef.current?.exportPdf?.()}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3.5 text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:border-rose-900/60 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/30"
+            >
+              <FileText size={14} />
+              Export PDF
+            </button>
+          </div>
         )}
       </div>
 
       {activeTab === 'analytics' ? (
-        <AdminAttendanceReportsPage user={user} appData={appData} isLoaded={isLoaded} />
+        <AdminAttendanceReportsPage ref={reportRef} user={user} appData={appData} isLoaded={isLoaded} onExportingChange={setReportExporting} />
       ) : (
         <>
       {/* ── Stats row ───────────────────────────────────────────── */}

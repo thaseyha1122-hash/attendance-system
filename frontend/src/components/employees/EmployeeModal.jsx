@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  AlertCircle,
   Bell,
   BriefcaseBusiness,
   Building2,
@@ -243,6 +244,7 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
       onClick={onClose}
     >
       <form
+        autoComplete="off"
         className="my-auto w-full max-w-4xl"
         onSubmit={submit}
         onClick={(e) => e.stopPropagation()}
@@ -535,6 +537,8 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
                 <EmployeeTextField
                   icon={UserRound}
                   label="Username"
+                  name="employee_login_username"
+                  autoComplete="off"
                   value={form.login_username}
                   onChange={(value) => updateField('login_username', value)}
                   placeholder="Enter username"
@@ -554,6 +558,8 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
                 </EmployeeSelectField>
                 <EmployeePasswordField
                   label={isEdit ? 'New Password (Optional)' : 'Password'}
+                  name="employee_login_password"
+                  autoComplete="new-password"
                   value={form.login_password}
                   onChange={(value) => updateField('login_password', value)}
                   show={showPassword}
@@ -563,6 +569,8 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
                 />
                 <EmployeePasswordField
                   label="Confirm Password"
+                  name="employee_login_password_confirm"
+                  autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(value) => {
                     setConfirmPassword(value)
@@ -646,6 +654,37 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
           </div>
         </div>
       </form>
+
+      {error && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          onClick={() => setError('')}
+        >
+          <div
+            className="w-full max-w-sm overflow-hidden rounded-2xl border border-rose-200/80 bg-white p-5 shadow-2xl dark:border-rose-900/60 dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
+                <AlertCircle size={20} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h4 className="text-sm font-bold text-slate-950 dark:text-white">Cannot Save Employee</h4>
+                <p className="mt-1 text-xs leading-relaxed font-medium text-slate-600 dark:text-slate-300">{error}</p>
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setError('')}
+                className="h-9 rounded-lg bg-rose-600 px-4 text-xs font-bold text-white transition hover:bg-rose-700"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -701,12 +740,14 @@ function EmployeeInputShell({ icon: Icon, label, required, help, rightSlot, chil
 const INPUT_BASE_CLS =
   'h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white'
 
-function EmployeeTextField({ icon, label, value, onChange, type = 'text', placeholder = '', required = false, help }) {
+function EmployeeTextField({ icon, label, value, onChange, type = 'text', name, autoComplete, placeholder = '', required = false, help }) {
   return (
     <EmployeeInputShell icon={icon} label={label} required={required} help={help}>
       <input
         className={clsx(INPUT_BASE_CLS, icon && 'pl-9')}
         type={type}
+        name={name}
+        autoComplete={autoComplete}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
@@ -716,7 +757,7 @@ function EmployeeTextField({ icon, label, value, onChange, type = 'text', placeh
   )
 }
 
-function EmployeePasswordField({ label, value, onChange, show, onToggleShow, placeholder = '', required = false }) {
+function EmployeePasswordField({ label, value, onChange, show, onToggleShow, name, autoComplete = 'new-password', placeholder = '', required = false }) {
   return (
     <EmployeeInputShell
       icon={KeyRound}
@@ -736,6 +777,8 @@ function EmployeePasswordField({ label, value, onChange, show, onToggleShow, pla
       <input
         className={clsx(INPUT_BASE_CLS, 'pl-9 pr-9')}
         type={show ? 'text' : 'password'}
+        name={name}
+        autoComplete={autoComplete}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}

@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\MealRecordController;
 use App\Http\Controllers\Api\PlaceVisitController;
 use App\Http\Controllers\Api\BranchController;
 use App\Http\Controllers\Api\BootstrapController;
+use App\Http\Controllers\Api\CertificateController;
 use App\Http\Controllers\Api\DepartmentController;
 use App\Http\Controllers\Api\EmployeeController;
 use App\Http\Controllers\Api\IpRestrictionController;
@@ -35,6 +36,7 @@ use Illuminate\Support\Facades\Route;
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
 Route::get('/settings/branding', [SettingsController::class, 'branding']);
+Route::get('/certificates/verify/{token}', [CertificateController::class, 'verify']);
 Route::post('/telegram/webhook', TelegramWebhookController::class);
 
 Route::middleware('auth:sanctum')->group(function () {
@@ -44,6 +46,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/profile', [ProfileController::class, 'update'])
         ->middleware('permission:profile.update_own,profile.update_all');
+    Route::post('/profile/telegram-connect', [ProfileController::class, 'telegramConnect']);
+    Route::get('/profile/telegram-connect-status', [ProfileController::class, 'telegramConnectStatus']);
 
     Route::get('/dashboard', DashboardController::class)
         ->middleware('permission:dashboard.admin,dashboard.employee');
@@ -336,4 +340,37 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/user-activities', [UserActivityController::class, 'index']);
         Route::get('/user-activities/{id}', [UserActivityController::class, 'show']);
     });
+
+    // Employee Certificates & Recognition
+    Route::get('/certificates/templates', [CertificateController::class, 'templates'])
+        ->middleware('permission:certificates.view_all,certificates.manage,certificates.approve');
+    Route::post('/certificates/templates', [CertificateController::class, 'storeTemplate'])
+        ->middleware('permission:certificates.manage');
+    Route::put('/certificates/templates/{template}', [CertificateController::class, 'updateTemplate'])
+        ->middleware('permission:certificates.manage');
+    Route::post('/certificates/templates/{template}/duplicate', [CertificateController::class, 'duplicateTemplate'])
+        ->middleware('permission:certificates.manage');
+    Route::delete('/certificates/templates/{template}', [CertificateController::class, 'destroyTemplate'])
+        ->middleware('permission:certificates.manage');
+    Route::post('/certificates/assets', [CertificateController::class, 'uploadAsset'])
+        ->middleware('permission:certificates.manage');
+
+    Route::get('/certificates/my', [CertificateController::class, 'myCertificates'])
+        ->middleware('permission:certificates.view_own,certificates.view_all,certificates.manage');
+    Route::get('/certificates', [CertificateController::class, 'index'])
+        ->middleware('permission:certificates.view_all,certificates.manage,certificates.approve');
+    Route::post('/certificates/issue', [CertificateController::class, 'issue'])
+        ->middleware('permission:certificates.manage');
+    Route::get('/certificates/{certificate}', [CertificateController::class, 'show'])
+        ->middleware('permission:certificates.view_own,certificates.view_all,certificates.manage,certificates.approve');
+    Route::post('/certificates/{certificate}/approve', [CertificateController::class, 'approve'])
+        ->middleware('permission:certificates.approve');
+    Route::post('/certificates/{certificate}/reject', [CertificateController::class, 'reject'])
+        ->middleware('permission:certificates.approve');
+    Route::post('/certificates/{certificate}/reissue', [CertificateController::class, 'reissue'])
+        ->middleware('permission:certificates.manage');
+    Route::post('/certificates/{certificate}/revoke', [CertificateController::class, 'revoke'])
+        ->middleware('permission:certificates.revoke');
+    Route::post('/certificates/{certificate}/pdf', [CertificateController::class, 'storePdf'])
+        ->middleware('permission:certificates.manage,certificates.view_own,certificates.view_all');
 });

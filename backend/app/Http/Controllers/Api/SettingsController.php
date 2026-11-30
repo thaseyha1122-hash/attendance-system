@@ -19,7 +19,7 @@ class SettingsController extends Controller
     /** Public branding for favicon, home-screen icon, and document title (no auth). */
     public function branding()
     {
-        $keys = ['company_name', 'site_title', 'company_logo_url', 'company_icon_url'];
+        $keys = ['company_name', 'site_title', 'company_logo_url', 'company_icon_url', 'gps_location_language'];
 
         return Cache::remember('system_settings.branding', now()->addMinutes(10), fn () => SystemSetting::query()
             ->whereIn('key', $keys)

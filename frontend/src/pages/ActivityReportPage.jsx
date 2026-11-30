@@ -139,68 +139,88 @@ export default function ActivityReportPage({ appData, type = 'place' }) {
   const totals = config.totals(filteredRecords)
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-            <Icon size={22} />
-          </span>
-          <div>
-            <h2 className="text-2xl font-bold text-slate-950 dark:text-white">{config.title}</h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{config.subtitle}</p>
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-2.5">
+        {config.cards(totals).map(([label, value], index) => {
+          const bars = ['bg-emerald-500', 'bg-amber-500', 'bg-sky-500']
+          const iconBg = [
+            'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-500/20 dark:bg-emerald-950/60 dark:text-emerald-400',
+            'bg-amber-50 text-amber-600 ring-1 ring-amber-500/20 dark:bg-amber-950/60 dark:text-amber-400',
+            'bg-sky-50 text-sky-600 ring-1 ring-sky-500/20 dark:bg-sky-950/60 dark:text-sky-400',
+          ]
+          return (
+            <div key={label} className="relative flex items-center gap-3 overflow-hidden rounded-2xl border border-slate-200/85 bg-white px-3.5 py-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+              <span className={`absolute inset-y-2 left-0 w-1 rounded-r-full opacity-75 ${bars[index % bars.length]}`} />
+              <div className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${iconBg[index % iconBg.length]}`}>
+                <Icon size={17} />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-bold uppercase tracking-wide text-slate-400">{label}</p>
+                <p className="truncate text-xl font-extrabold leading-tight tabular-nums text-slate-950 dark:text-white">{value}</p>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        {/* Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-bold text-slate-950 dark:text-white">{config.title}</h3>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              {filteredRecords.length}
+            </span>
           </div>
-        </div>
-        <button className="inline-flex h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-bold text-slate-400 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <Download size={16} />
-          Export
-        </button>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        {config.cards(totals).map(([label, value, help]) => (
-          <InfoCard key={label} label={label} value={value} help={help} />
-        ))}
-      </div>
-
-      <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="grid gap-3 sm:grid-cols-[1fr_170px_170px_auto]">
-          <label className="relative">
-            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-              placeholder="Search report..."
-              value={filters.search}
-              onChange={(event) => setFilters({ ...filters, search: event.target.value })}
-            />
-          </label>
-          <label className="relative" title="Filter by Month">
-            <CalendarDays size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="month"
-              className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-              value={filters.month}
-              onChange={(event) => setFilters({ ...filters, month: event.target.value, date: '' })}
-            />
-          </label>
-          <label className="relative" title="Filter by Specific Date">
-            <CalendarDays size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="date"
-              className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-              value={filters.date}
-              onChange={(event) => setFilters({ ...filters, date: event.target.value })}
-            />
-          </label>
           <button
-            onClick={() => setFilters({ month: currentMonth, date: '', search: '' })}
-            className="h-11 rounded-lg border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+            type="button"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-500 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
           >
-            Reset
+            <Download size={14} />
+            Export
           </button>
         </div>
-      </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        {/* Compact Filter Bar */}
+        <div className="border-b border-slate-100 bg-slate-50/40 px-4 py-3 dark:border-slate-800 dark:bg-slate-950/30">
+          <div className="grid gap-2.5 sm:grid-cols-[1fr_160px_160px_auto]">
+            <label className="relative">
+              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs font-medium outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                placeholder="Search report..."
+                value={filters.search}
+                onChange={(event) => setFilters({ ...filters, search: event.target.value })}
+              />
+            </label>
+            <label className="relative" title="Filter by Month">
+              <CalendarDays size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="month"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs font-semibold outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                value={filters.month}
+                onChange={(event) => setFilters({ ...filters, month: event.target.value, date: '' })}
+              />
+            </label>
+            <label className="relative" title="Filter by Specific Date">
+              <CalendarDays size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="date"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs font-semibold outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                value={filters.date}
+                onChange={(event) => setFilters({ ...filters, date: event.target.value })}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => setFilters({ month: currentMonth, date: '', search: '' })}
+              className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+
         <ResponsiveReportTable
           rows={filteredRecords}
           emptyTitle={config.empty}

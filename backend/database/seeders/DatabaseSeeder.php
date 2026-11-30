@@ -89,5 +89,7 @@ class DatabaseSeeder extends Seeder
                 ],
             );
         }
+
+        $this->call(CertificateTemplateSeeder::class);
     }
 }

@@ -164,6 +164,22 @@ const TONE_VALUE = {
   cyan: 'text-cyan-700 dark:text-cyan-300',
 }
 
+const TONE_BAR = {
+  emerald: 'bg-emerald-500',
+  amber: 'bg-amber-500',
+  orange: 'bg-orange-500',
+  yellow: 'bg-yellow-500',
+  rose: 'bg-rose-500',
+  violet: 'bg-violet-500',
+  fuchsia: 'bg-fuchsia-500',
+  slate: 'bg-slate-400',
+  gray: 'bg-slate-400',
+  darkOrange: 'bg-orange-700',
+  sky: 'bg-sky-500',
+  blue: 'bg-blue-500',
+  cyan: 'bg-cyan-500',
+}
+
 const STATUS_FILTER_OPTIONS = [
   { value: '', label: 'All Status' },
   { value: 'present', label: 'Present' },
@@ -644,25 +660,27 @@ function StatusBadge({ status, compact = false }) {
 function SummaryCard({ label, value, icon: Icon, tone = 'emerald', trend = 'This month', compact = false }) {
   if (compact) {
     return (
-      <div className="flex items-center gap-2.5 rounded-xl border border-slate-100 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="relative flex items-center gap-2.5 overflow-hidden rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        <div className={clsx('absolute inset-y-2 left-0 w-1 rounded-r-full opacity-75', TONE_BAR[tone] || TONE_BAR.emerald)} />
         <div className={clsx('grid h-9 w-9 shrink-0 place-items-center rounded-lg', TONE_ICON[tone])}>
           {Icon && <Icon size={16} />}
         </div>
         <div className="min-w-0">
-          <p className="truncate text-[10px] font-medium text-slate-500">{label}</p>
-          <p className={clsx('text-xl font-bold tabular-nums leading-tight', TONE_VALUE[tone])}>{value ?? 0}</p>
+          <p className="truncate text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
+          <p className={clsx('text-lg font-extrabold tabular-nums leading-tight', TONE_VALUE[tone])}>{value ?? 0}</p>
         </div>
       </div>
     )
   }
   return (
-    <div className="group flex items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-emerald-100 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-900/40">
-      <div className={clsx('grid h-11 w-11 shrink-0 place-items-center rounded-xl transition-transform group-hover:scale-105', TONE_ICON[tone])}>
-        {Icon && <Icon size={20} />}
+    <div className="group relative flex items-center gap-3 overflow-hidden rounded-2xl border border-slate-200/85 bg-white px-4 py-3 shadow-2xs transition-all hover:shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className={clsx('absolute inset-y-2.5 left-0 w-1 rounded-r-full opacity-75', TONE_BAR[tone] || TONE_BAR.emerald)} />
+      <div className={clsx('grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-transform group-hover:scale-105', TONE_ICON[tone])}>
+        {Icon && <Icon size={19} />}
       </div>
       <div className="min-w-0">
-        <p className="truncate text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
-        <p className={clsx('mt-0.5 text-2xl font-bold tabular-nums leading-none', TONE_VALUE[tone])}>
+        <p className="truncate text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">{label}</p>
+        <p className={clsx('mt-0.5 text-xl font-extrabold tabular-nums leading-none', TONE_VALUE[tone])}>
           {value ?? 0}
         </p>
         <p className="mt-1 truncate text-[10px] font-medium text-slate-400">{trend}</p>
@@ -1159,12 +1177,12 @@ function MobileReportCard({ days, monthLabel, employee, onPrev, onNext, mobileSh
 }
 
 const filterControlCls =
-  'h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-800 shadow-sm transition focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
+  'h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 shadow-2xs transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
 
 function FilterField({ label, required, children, className }) {
   return (
     <div className={className}>
-      <label className="mb-2 block text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+      <label className="mb-1.5 block text-[11px] font-bold tracking-wider text-slate-400 uppercase dark:text-slate-500">
         {label}
         {required && <span className="normal-case text-rose-500"> *</span>}
       </label>
@@ -1233,10 +1251,10 @@ function MonthPicker({ value, onChange, inline = false }) {
         type="button"
         onClick={() => { setYear(selectedYear); setOpen((v) => !v) }}
         className={clsx(
-          'flex w-full items-center gap-2 text-sm font-bold text-slate-800 transition dark:text-slate-100',
+          'flex w-full items-center gap-2 text-xs font-bold text-slate-800 transition dark:text-slate-100',
           inline
-            ? 'h-full justify-center px-3 hover:bg-slate-50 dark:hover:bg-slate-800'
-            : 'h-11 rounded-xl border border-slate-200 bg-white px-3.5 shadow-sm hover:border-emerald-300 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900',
+            ? 'h-full justify-center px-2.5 hover:bg-slate-50 dark:hover:bg-slate-800'
+            : 'h-9 rounded-lg border border-slate-200 bg-white px-3 shadow-2xs hover:border-blue-300 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-900',
         )}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -1336,13 +1354,13 @@ function MobileFilterToolbar({
         type="button"
         onClick={onToggleFilters}
         className={clsx(
-          'inline-flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold shadow-sm transition',
+          'inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-xs font-bold shadow-2xs transition',
           filtersOpen
-            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400'
+            ? 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-400'
             : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200',
         )}
       >
-        <Filter size={16} />
+        <Filter size={15} />
         {filtersOpen ? 'Hide filters' : 'Show filters'}
       </button>
       {hasExport && (
@@ -1351,7 +1369,7 @@ function MobileFilterToolbar({
             type="button"
             onClick={onToggleExport}
             disabled={!exportReady}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-2xs transition hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
             aria-label="Export options"
           >
             <FileSpreadsheet size={18} className="text-emerald-600" />
@@ -1980,6 +1998,7 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
   const [statusFilter, setStatusFilter] = useState('')
 
   const [draftMonth, setDraftMonth] = useState(now)
+  const [monthPreset, setMonthPreset] = useState('current')
   const [draftEmp, setDraftEmp] = useState(defaultEmpId)
   const [draftDept, setDraftDept] = useState('')
   const [draftStatus, setDraftStatus] = useState('')
@@ -2144,9 +2163,19 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
     })
   }
 
+  const handleMonthPresetChange = (nextPreset) => {
+    setMonthPreset(nextPreset)
+    if (nextPreset === 'current') {
+      applyDesktopFilters({ reportMonth: currentMonthStr() })
+    } else if (nextPreset === 'last') {
+      applyDesktopFilters({ reportMonth: shiftMonth(currentMonthStr(), -1) })
+    }
+  }
+
   const handleReset = () => {
     const m = currentMonthStr()
     const emp = isViewOwnOnly ? selfIdStr : ''
+    setMonthPreset('current')
     setDraftMonth(m)
     setDraftEmp(emp)
     setDraftDept('')
@@ -2319,18 +2348,18 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
         type="button"
         onClick={handleExportExcel}
         disabled={!hasExportData || exporting}
-        className="inline-flex h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 text-sm font-bold text-emerald-700 shadow-sm transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-900 dark:bg-slate-900 dark:hover:bg-emerald-950/30"
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3.5 text-xs font-bold text-emerald-700 shadow-2xs transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-900 dark:bg-slate-900 dark:hover:bg-emerald-950/30"
       >
-        <FileSpreadsheet size={16} />
+        <FileSpreadsheet size={15} />
         {exporting ? 'Exporting…' : 'Export Excel'}
       </button>
       <button
         type="button"
         onClick={handlePrint}
         disabled={!hasExportData}
-        className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900"
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900"
       >
-        <Printer size={16} className="text-slate-400" />
+        <Printer size={15} className="text-slate-400" />
         Print
       </button>
     </>
@@ -2342,9 +2371,9 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
           type="button"
           onClick={openPayrollHistory}
           disabled={!draftMonth || payrollHistoryLoading}
-          className="inline-flex h-10 items-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 text-sm font-bold text-indigo-700 shadow-sm transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-indigo-900 dark:bg-slate-900 dark:hover:bg-indigo-950/30"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3.5 text-xs font-bold text-indigo-700 shadow-2xs transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-indigo-900 dark:bg-slate-900 dark:hover:bg-indigo-950/30"
         >
-          <Clock size={16} />
+          <Clock size={15} />
           Payroll History
         </button>
       )}
@@ -2354,7 +2383,7 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
   const hasReportActions = canViewPayroll || canExport
 
   return (
-    <div className="employee-monthly-report space-y-4 p-4 pb-24 sm:space-y-5 sm:p-6 print:space-y-4 print:p-0">
+    <div className="employee-monthly-report space-y-4 print:space-y-4 print:p-0">
       <PrintReportSheet
         report={reportSnapshotRef.current}
         appSettings={appData?.appSettings || {}}
@@ -2382,7 +2411,7 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
       {/* Filters */}
       <div
         className={clsx(
-          'rounded-2xl border border-slate-200/80 bg-white shadow-md shadow-slate-200/40 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none sm:p-0 print:hidden',
+          'rounded-2xl border border-slate-200/85 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900 sm:p-0 print:hidden',
           !mobileFiltersOpen && 'hidden lg:block',
         )}
       >
@@ -2390,14 +2419,33 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
           <p className="text-sm font-bold text-slate-800 dark:text-slate-200">Report filters</p>
           <p className="text-xs text-slate-500">Choose month and options, then search</p>
         </div>
+        {hasReportActions && (
+          <div className="hidden items-center justify-between gap-3 rounded-t-2xl border-b border-slate-100 bg-slate-50/40 px-4 py-2.5 lg:flex dark:border-slate-800 dark:bg-slate-800/30">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Report filters</p>
+            <div className="flex items-center gap-2">{reportActions}</div>
+          </div>
+        )}
 
-        <div className="p-4 sm:p-5">
+        <div className="p-4">
         {/* Mobile layout (Auto-filters on change) */}
         <div className="space-y-4 lg:hidden">
-          <FilterMonthInput
-            value={draftMonth}
-            onChange={(e) => applyDesktopFilters({ reportMonth: e.target.value })}
-          />
+          <FilterSelect
+            label="Month"
+            icon={Calendar}
+            required
+            value={monthPreset}
+            onChange={(e) => handleMonthPresetChange(e.target.value)}
+          >
+            <option value="current">Current Month</option>
+            <option value="last">Last Month</option>
+            <option value="custom">Custom</option>
+          </FilterSelect>
+          {monthPreset === 'custom' && (
+            <FilterMonthInput
+              value={draftMonth}
+              onChange={(e) => applyDesktopFilters({ reportMonth: e.target.value })}
+            />
+          )}
 
           {isViewOwnOnly && selfIdStr && (
             <OwnEmployeeField
@@ -2465,9 +2513,9 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
             <button
               type="button"
               onClick={handleReset}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-600 shadow-sm transition hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-600 shadow-2xs transition hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
             >
-              <RotateCcw size={15} />
+              <RotateCcw size={14} />
               Reset Filters
             </button>
           </div>
@@ -2480,8 +2528,8 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
         </div>
 
         {/* Desktop layout */}
-        <div className="hidden lg:flex lg:items-end lg:gap-7">
-          <div className="w-[270px] shrink-0">
+        <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-end lg:gap-3">
+          <div className="min-w-0">
             {isViewOwnOnly && selfIdStr && (
               <OwnEmployeeField
                 employeeId={selfIdStr}
@@ -2512,42 +2560,41 @@ export default function EmployeeMonthlyReportPage({ user, appData, openPayrollHi
             )}
           </div>
 
-          <div className="w-[260px] shrink-0">
+          <div className="shrink-0">
             <FilterField label="Month" required>
-              <div className="flex h-11 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-                <button
-                  type="button"
-                  onClick={() => applyDesktopFilters({ reportMonth: shiftMonth(draftMonth, -1) })}
-                  className="grid w-11 shrink-0 place-items-center rounded-l-xl border-r border-slate-200 text-slate-500 transition hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-                  aria-label="Previous month"
-                >
-                  <ChevronLeft size={18} />
-                </button>
-                <div className="min-w-0 flex-1">
-                  <MonthPicker inline value={draftMonth} onChange={(v) => applyDesktopFilters({ reportMonth: v })} />
+              <div className="flex items-center gap-2">
+                <div className={clsx('relative', monthPreset === 'custom' ? 'w-[165px]' : 'w-[220px]')}>
+                  <Calendar size={15} className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-slate-400" />
+                  <select
+                    value={monthPreset}
+                    onChange={(e) => handleMonthPresetChange(e.target.value)}
+                    className={clsx(inputCls, 'appearance-none pl-9 pr-8')}
+                  >
+                    <option value="current">Current Month</option>
+                    <option value="last">Last Month</option>
+                    <option value="custom">Custom</option>
+                  </select>
+                  <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 </div>
-                <button
-                  type="button"
-                  onClick={() => applyDesktopFilters({ reportMonth: shiftMonth(draftMonth, 1) })}
-                  className="grid w-11 shrink-0 place-items-center rounded-r-xl border-l border-slate-200 text-slate-500 transition hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-                  aria-label="Next month"
-                >
-                  <ChevronRight size={18} />
-                </button>
+                {monthPreset === 'custom' && (
+                  <div className="w-[185px]">
+                    <MonthPicker value={draftMonth} onChange={(v) => applyDesktopFilters({ reportMonth: v })} />
+                  </div>
+                )}
               </div>
             </FilterField>
           </div>
 
-          <div className="ml-auto flex items-center gap-2 pb-px">
-            {hasReportActions && reportActions}
+          <div className="pb-px">
             <button
               type="button"
               onClick={handleReset}
-              className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
               title="Reset report"
               aria-label="Reset report"
             >
-              <RotateCcw size={15} />
+              <RotateCcw size={14} />
+              Reset
             </button>
           </div>
         </div>

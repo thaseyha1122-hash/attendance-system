@@ -25,15 +25,16 @@ class ImageUploadService
         }
 
         $disk = $this->cloudDisk();
+        $targetFolder = trim($folder, '/').'/'.now()->format('Y/m');
 
         if ($disk === self::FALLBACK_DISK) {
-            return self::FALLBACK_PREFIX.$file->storePublicly($folder, self::FALLBACK_DISK);
+            return self::FALLBACK_PREFIX.$file->storePublicly($targetFolder, self::FALLBACK_DISK);
         }
 
         try {
-            return $file->storePublicly($folder, $disk);
+            return $file->storePublicly($targetFolder, $disk);
         } catch (Throwable) {
-            return self::FALLBACK_PREFIX.$file->storePublicly($folder, self::FALLBACK_DISK);
+            return self::FALLBACK_PREFIX.$file->storePublicly($targetFolder, self::FALLBACK_DISK);
         }
     }
 

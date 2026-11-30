@@ -435,85 +435,121 @@ function PayrollSummaryModal({ open, item, monthLabel, values, saving, canSave, 
   ]
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs">
       <form
-        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
         onSubmit={(event) => {
           event.preventDefault()
           if (canSave) onSave()
         }}
       >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-base font-black text-slate-900 dark:text-white">Edit Payroll</h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Update salary details for this employee.</p>
+        {/* Header */}
+        <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
+          <div className="flex items-center gap-3">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400">
+              <Wallet size={18} />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-950 dark:text-white">Edit Payroll</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Update earnings, deductions, and net salary</p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
             aria-label="Close"
           >
-            <XCircle size={20} />
+            <XCircle size={18} />
           </button>
         </div>
 
-        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-800/50">
-          <div className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-1">
-            <span className="font-bold text-slate-700 dark:text-slate-200">Employee:</span>
-            <span>{item.employee_name || '-'}</span>
-            <span className="font-bold text-slate-700 dark:text-slate-200">Month:</span>
-            <span>{monthLabel || '-'}</span>
-            <span className="font-bold text-slate-700 dark:text-slate-200">Department:</span>
-            <span>{item.department || '-'}</span>
-          </div>
-        </div>
-
-        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-950/40">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h3 className="text-sm font-black text-slate-900 dark:text-white">Attendance Summary</h3>
-            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-              Worked {fmtWork(payrollWorkMinutes(item))}
+        {/* Body */}
+        <div className="space-y-4 overflow-y-auto p-5">
+          {/* Employee Info Card */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-blue-100 text-xs font-extrabold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                {item.photo_url ? (
+                  <img src={item.photo_url} alt={item.employee_name} className="h-full w-full object-cover" />
+                ) : (
+                  item.employee_name?.charAt(0)?.toUpperCase() || '?'
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{item.employee_name || '-'}</p>
+                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                  {[item.employee_code, item.department, item.position].filter(Boolean).join(' · ') || '-'}
+                </p>
+              </div>
+            </div>
+            <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 shadow-2xs dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+              {monthLabel || '-'}
             </span>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {attendanceSummaryItems.map(([key, label, value]) => (
-              <div key={key} className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
-                <div className="text-[11px] font-black uppercase text-slate-500 dark:text-slate-400">{label}</div>
-                <div className="mt-1 text-lg font-black" style={{ color: attendanceStatusTextColor(key) }}>{value}</div>
-              </div>
+
+          {/* Attendance Summary */}
+          <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/30">
+            <div className="mb-2.5 flex items-center justify-between gap-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Attendance Summary</h3>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                Worked {fmtWork(payrollWorkMinutes(item))}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {attendanceSummaryItems.map(([key, label, value]) => (
+                <div key={key} className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="truncate text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</div>
+                  <div className="mt-0.5 text-base font-extrabold tabular-nums" style={{ color: attendanceStatusTextColor(key) }}>{value}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Salary Breakdown Inputs */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {PAYROLL_FIELDS.map(([key, label]) => (
+              <label key={key} className="block">
+                <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  {label}
+                </span>
+                <div className="flex overflow-hidden rounded-lg border border-slate-200 bg-white transition focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-950">
+                  <span className="grid place-items-center border-r border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-400 dark:border-slate-700 dark:bg-slate-900">
+                    $
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={values[key]}
+                    disabled={!canSave}
+                    onChange={(event) => onChange(key, event.target.value)}
+                    className="h-9 min-w-0 flex-1 bg-transparent px-3 text-xs font-bold tabular-nums text-slate-900 outline-none placeholder:text-slate-400 disabled:bg-slate-100 disabled:text-slate-500 dark:text-slate-100 dark:disabled:bg-slate-800"
+                    placeholder="0.00"
+                  />
+                </div>
+              </label>
             ))}
+          </div>
+
+          {/* Net Salary Bar */}
+          <div className="flex items-center justify-between rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-3 dark:border-emerald-900/50 dark:bg-emerald-950/30">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Net Salary</p>
+              <p className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80">Total earnings minus deductions & tax</p>
+            </div>
+            <span className="text-lg font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">
+              {fmtMoney(payrollNet(values))}
+            </span>
           </div>
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {PAYROLL_FIELDS.map(([key, label]) => (
-            <label key={key} className={clsx('text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400', key === 'tax' && 'sm:col-span-1')}>
-              {label}
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={values[key]}
-                disabled={!canSave}
-                onChange={(event) => onChange(key, event.target.value)}
-                className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-100 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:disabled:bg-slate-800"
-                placeholder="0.00"
-              />
-            </label>
-          ))}
-        </div>
-
-        <div className="mt-4 flex items-center justify-between rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm dark:border-blue-900/40 dark:bg-blue-950/30">
-          <span className="font-black text-blue-950 dark:text-blue-200">Net Salary</span>
-          <span className="font-black text-blue-950 dark:text-blue-200">{fmtMoney(payrollNet(values))}</span>
-        </div>
-
-        <div className="mt-5 flex justify-end gap-2">
+        {/* Footer */}
+        <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-950/40">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+            className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-xs font-bold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
           >
             Cancel
           </button>
@@ -521,9 +557,9 @@ function PayrollSummaryModal({ open, item, monthLabel, values, saving, canSave, 
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl border border-blue-700 bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60"
+              className="inline-flex h-9 items-center justify-center rounded-lg bg-emerald-600 px-4 text-xs font-bold text-white shadow-2xs transition hover:bg-emerald-700 disabled:opacity-60"
             >
-              {saving ? 'Saving...' : 'Save'}
+              {saving ? 'Saving...' : 'Save Payroll'}
             </button>
           )}
         </div>
@@ -863,11 +899,11 @@ function PayrollLockGate({ status, pin, error, unlocking, onPinChange, onUnlock 
 function FilterSelect({ label, value, onChange, children }) {
   return (
     <label className="block">
-      <span className="mb-2 block text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</span>
+      <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">{label}</span>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className={clsx(inputCls, 'h-11 w-full appearance-auto rounded-xl shadow-sm')}
+        className={clsx(inputCls, 'h-9 w-full appearance-auto rounded-lg text-xs font-semibold shadow-2xs')}
       >
         {children}
       </select>
@@ -877,13 +913,14 @@ function FilterSelect({ label, value, onChange, children }) {
 
 function SummaryMetric({ icon: Icon, color, label, value }) {
   return (
-    <article className="group flex min-w-0 items-center gap-3 rounded-2xl border border-slate-100 bg-white px-3 py-3 shadow-sm transition-all hover:-translate-y-0.5 hover:border-emerald-100 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-900/40 sm:px-4 sm:py-4">
-      <div className={clsx('grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white shadow-sm sm:h-12 sm:w-12', color)}>
-        <Icon size={22} />
+    <article className="relative flex min-w-0 items-center gap-3 overflow-hidden rounded-2xl border border-slate-200/85 bg-white px-3.5 py-2.5 shadow-2xs transition hover:shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className={clsx('absolute inset-y-2 left-0 w-1 rounded-r-full opacity-75', color)} />
+      <div className={clsx('grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white shadow-2xs', color)}>
+        <Icon size={18} />
       </div>
       <div className="min-w-0">
-        <p className="text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</p>
-        <p className="mt-1 truncate text-xl font-black text-slate-950 dark:text-white sm:text-2xl">{value}</p>
+        <p className="truncate text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">{label}</p>
+        <p className="mt-0.5 truncate text-lg font-extrabold tabular-nums text-slate-900 dark:text-white sm:text-xl">{value}</p>
       </div>
     </article>
   )
@@ -1308,7 +1345,7 @@ export default function PayrollHistoryPage({ user, appData, initialMonth }) {
   }
 
   return (
-    <div className="max-w-full space-y-4 overflow-hidden p-3 pb-28 sm:space-y-5 sm:p-6">
+    <div className="max-w-full space-y-4 overflow-hidden">
       <PayrollHistoryPrintSheet
         item={printMode === 'employee' ? printItem : null}
         companyName={companyName}
@@ -1326,94 +1363,9 @@ export default function PayrollHistoryPage({ user, appData, initialMonth }) {
         onSelect={runPendingReportAction}
       />
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-md shadow-slate-200/40 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none">
-        <div className="border-b border-slate-100 bg-slate-50/80 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/40">
-          <p className="text-sm font-bold text-slate-800 dark:text-slate-200">Report filters</p>
-          <p className="text-xs text-slate-500">Choose payroll period and options, then search</p>
-        </div>
-        <div className="space-y-4 p-4 sm:p-5">
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
-            <FilterSelect label="Payroll Month" value={draftFilters.month} onChange={(value) => updatePayrollFilter({ month: value })}>
-              {MONTH_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </FilterSelect>
-            <FilterSelect label="Payroll Year" value={draftFilters.year} onChange={(value) => updatePayrollFilter({ year: value })}>
-              {payrollYears.map((year) => <option key={year} value={year}>{year}</option>)}
-            </FilterSelect>
-            <FilterSelect label="Department" value={draftFilters.department} onChange={(value) => updatePayrollFilter({ department: value, employee: '' })}>
-              <option value="">All</option>
-              {filterOptions('department').map((department) => <option key={department} value={department}>{department}</option>)}
-            </FilterSelect>
-            <FilterSelect label="Employee" value={draftFilters.employee} onChange={(value) => updatePayrollFilter({ employee: value })}>
-              <option value="">All</option>
-              {rows
-                .filter((item) => !draftFilters.department || item.department === draftFilters.department)
-                .map((item) => <option key={item.employee_id} value={item.employee_id}>{item.employee_name}</option>)}
-            </FilterSelect>
-            <FilterSelect label="Payment Status" value={draftFilters.status} onChange={(value) => updatePayrollFilter({ status: value })}>
-              <option value="">All</option>
-              <option value="paid">Paid</option>
-              <option value="pending">Pending</option>
-            </FilterSelect>
-            <FilterSelect label="Payment Method" value={draftFilters.paymentMethod} onChange={(value) => updatePayrollFilter({ paymentMethod: value })}>
-              <option value="">All</option>
-            </FilterSelect>
-            <FilterSelect label="Branch" value={draftFilters.branch} onChange={(value) => updatePayrollFilter({ branch: value })}>
-              <option value="">All</option>
-              {filterOptions('branch').map((branch) => <option key={branch} value={branch}>{branch}</option>)}
-            </FilterSelect>
-          </div>
-
-          <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 dark:border-slate-800 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
-              {filteredRows.length > 0 && (
-                <label className="inline-flex h-10 w-fit items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-black text-slate-600 dark:border-slate-700 dark:bg-slate-950/40 dark:text-slate-300">
-                  <input
-                    type="checkbox"
-                    checked={allFilteredRowsIncludedInPrint}
-                    onChange={(event) => setAllFilteredEmployeesIncludedInPrint(event.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                  />
-                  Include all in print
-                </label>
-              )}
-              {hiddenPrintCount > 0 && (
-                <span className="text-xs font-black text-orange-600 dark:text-orange-300">
-                  {hiddenPrintCount} hidden from list print
-                </span>
-              )}
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-3 lg:flex lg:items-center lg:justify-end">
-              <button type="button" onClick={resetFilters} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-black text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 lg:w-auto lg:min-w-32">
-                <RotateCcw size={18} />
-                Reset
-              </button>
-              <button
-                type="button"
-                onClick={exportPayrollHistoryExcel}
-                disabled={!printRows.length}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-5 text-sm font-black text-emerald-700 shadow-sm transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300 lg:w-auto lg:min-w-40"
-              >
-                <FileSpreadsheet size={18} />
-                Export Excel
-              </button>
-              <button
-                type="button"
-                onClick={printPayrollHistoryList}
-                disabled={!printRows.length}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-5 text-sm font-black text-blue-700 shadow-sm transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-300 lg:w-auto lg:min-w-44"
-              >
-                <Printer size={18} />
-                Print Payroll History
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <SummaryMetric icon={Users} color="bg-blue-600" label="Total Employees" value={filteredRows.length} />
-        <SummaryMetric icon={DollarSign} color="bg-emerald-600" label="Total Gross Salary" value={fmtMoney(totalGross)} />
+        <SummaryMetric icon={DollarSign} color="bg-teal-600" label="Total Gross Salary" value={fmtMoney(totalGross)} />
         <SummaryMetric icon={Download} color="bg-orange-500" label="Total Deductions" value={fmtMoney(totalDeductions)} />
         <SummaryMetric icon={Wallet} color="bg-violet-600" label="Total Net Salary" value={fmtMoney(totalNet)} />
         <SummaryMetric icon={CheckCircle2} color="bg-cyan-600" label="Paid Employees" value={paidEmployees} />
@@ -1438,163 +1390,234 @@ export default function PayrollHistoryPage({ user, appData, initialMonth }) {
         </div>
       )}
 
-      <section className="md:hidden">
-        {loading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm font-semibold text-slate-500 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            Loading payroll history...
+      <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        {/* Unified Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-bold text-slate-950 dark:text-white">Payroll History</h3>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              {filteredRows.length}
+            </span>
+            {hiddenPrintCount > 0 && (
+              <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-bold text-orange-600 dark:bg-orange-950/40 dark:text-orange-300">
+                {hiddenPrintCount} hidden from print
+              </span>
+            )}
           </div>
-        ) : filteredRows.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm font-semibold text-slate-500 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            No payroll history rows match the selected filters.
-          </div>
-        ) : (
-          <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[1280px] border-collapse text-xs">
-                <thead className="bg-[#F1F5F9] text-[10px] font-black uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                  <tr>
-                    {['#', 'Print', 'Employee ID', 'Employee', 'Department', 'Position', 'Base Salary', 'Allowances', 'Overtime', 'Commission', 'Bonus', 'Deductions', 'Tax', 'Net Salary', 'Status', 'Action'].map((heading) => (
-                      <th key={heading} className="border border-slate-200 px-3 py-2.5 text-center dark:border-slate-700">{heading}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredRows.map((item, index) => {
-                    const isSelected = selectedItem?.employee_id === item.employee_id
-                    return (
-                      <tr
-                        key={item.employee_id}
-                        className={clsx(
-                          index % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-[#F8FAFC] dark:bg-slate-950/40',
-                          'hover:bg-[#EFF6FF] dark:hover:bg-blue-950/20',
-                          isSelected && 'bg-[#DBEAFE] dark:bg-blue-950/40',
-                        )}
-                      >
-                        <td className="border border-slate-200 px-3 py-3 text-center font-bold dark:border-slate-700">{index + 1}</td>
-                        <td className="border border-slate-200 px-3 py-3 text-center dark:border-slate-700">
-                          <input
-                            type="checkbox"
-                            checked={!printExcludedSet.has(String(item.employee_id))}
-                            onChange={(event) => setPrintEmployeeIncluded(item.employee_id, event.target.checked)}
-                            className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                            aria-label={`Show ${item.employee_name || 'employee'} in list print`}
-                          />
-                        </td>
-                        <td className="border border-slate-200 px-3 py-3 text-center font-bold dark:border-slate-700">{item.employee_code || '-'}</td>
-                        <td className="border border-slate-200 px-3 py-3 dark:border-slate-700">
-                          <div className="flex items-center gap-2">
-                            <div className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-200 text-xs font-black text-slate-600 dark:bg-slate-700 dark:text-slate-200">
-                              {item.photo_url ? <img src={item.photo_url} alt={item.employee_name} className="h-full w-full object-cover" /> : item.employee_name?.charAt(0)?.toUpperCase() || '?'}
-                            </div>
-                            <span className="max-w-36 truncate font-black text-slate-900 dark:text-white">{item.employee_name || '-'}</span>
-                          </div>
-                        </td>
-                        <td className="border border-slate-200 px-3 py-3 text-center font-semibold dark:border-slate-700">{item.department || '-'}</td>
-                        <td className="border border-slate-200 px-3 py-3 text-center font-semibold dark:border-slate-700">{item.position || '-'}</td>
-                        <td className={clsx('border border-slate-200 px-3 py-3 text-right font-bold dark:border-slate-700', payrollValueColorClass('baseSalary', item.summary?.baseSalary))}>{fmtMoney(item.summary?.baseSalary)}</td>
-                        <td className={clsx('border border-slate-200 px-3 py-3 text-right font-bold dark:border-slate-700', payrollValueColorClass('allowances', item.summary?.allowances))}>{fmtMoney(item.summary?.allowances)}</td>
-                        <td className={clsx('border border-slate-200 px-3 py-3 text-right font-bold dark:border-slate-700', payrollValueColorClass('overtime', item.summary?.overtime))}>{fmtMoney(item.summary?.overtime)}</td>
-                        <td className={clsx('border border-slate-200 px-3 py-3 text-right font-bold dark:border-slate-700', payrollValueColorClass('commission', item.summary?.commission))}>{fmtMoney(item.summary?.commission)}</td>
-                        <td className={clsx('border border-slate-200 px-3 py-3 text-right font-bold dark:border-slate-700', payrollValueColorClass('bonus', item.summary?.bonus))}>{fmtMoney(item.summary?.bonus)}</td>
-                        <td className={clsx('border border-slate-200 px-3 py-3 text-right font-bold dark:border-slate-700', payrollValueColorClass('deductions', item.summary?.deductions))}>{fmtMoney(item.summary?.deductions)}</td>
-                        <td className={clsx('border border-slate-200 px-3 py-3 text-right font-bold dark:border-slate-700', payrollValueColorClass('tax', item.summary?.tax))}>{fmtMoney(item.summary?.tax)}</td>
-                        <td className={clsx('border border-slate-200 px-3 py-3 text-right font-black dark:border-slate-700', netSalaryStatusClass(item.net_salary))}>{fmtMoney(item.net_salary)}</td>
-                        <td className="border border-slate-200 px-3 py-3 text-center dark:border-slate-700">
-                          <select
-                            value={item.status || 'pending'}
-                            disabled={!canSave || statusSavingId === item.employee_id}
-                            onChange={(event) => saveRowStatus(item, event.target.value)}
-                            className={clsx(
-                              'h-8 rounded-lg border px-2 text-xs font-black capitalize outline-none transition disabled:cursor-not-allowed disabled:opacity-60',
-                              item.status === 'paid'
-                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                                : 'bg-orange-100 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300',
-                            )}
-                          >
-                            <option value="pending">Pending</option>
-                            <option value="paid">Paid</option>
-                          </select>
-                        </td>
-                        <td className="border border-slate-200 px-3 py-3 text-center dark:border-slate-700">
-                          <div className="flex items-center justify-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => printPayrollHistory(item)}
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-700 shadow-sm transition hover:bg-blue-100 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-300"
-                              aria-label={`Print payroll for ${item.employee_name}`}
-                            >
-                              <Printer size={15} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => openSummaryModal(item)}
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 shadow-sm transition hover:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                              aria-label={`Edit payroll for ${item.employee_name}`}
-                            >
-                              <Pencil size={15} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-                <tfoot className="bg-[#F1F5F9] text-xs font-black text-slate-900 dark:bg-slate-800 dark:text-white">
-                  <tr>
-                    <td className="border border-slate-200 px-3 py-3 text-right dark:border-slate-700" colSpan={6}>Total</td>
-                    <td className={clsx('border border-slate-200 px-3 py-3 text-right dark:border-slate-700', payrollValueColorClass('baseSalary', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.baseSalary), 0)))}>
-                      {fmtMoney(filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.baseSalary), 0))}
-                    </td>
-                    <td className={clsx('border border-slate-200 px-3 py-3 text-right dark:border-slate-700', payrollValueColorClass('allowances', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.allowances), 0)))}>
-                      {fmtMoney(filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.allowances), 0))}
-                    </td>
-                    <td className={clsx('border border-slate-200 px-3 py-3 text-right dark:border-slate-700', payrollValueColorClass('overtime', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.overtime), 0)))}>
-                      {fmtMoney(filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.overtime), 0))}
-                    </td>
-                    <td className={clsx('border border-slate-200 px-3 py-3 text-right dark:border-slate-700', payrollValueColorClass('commission', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.commission), 0)))}>
-                      {fmtMoney(filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.commission), 0))}
-                    </td>
-                    <td className={clsx('border border-slate-200 px-3 py-3 text-right dark:border-slate-700', payrollValueColorClass('bonus', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.bonus), 0)))}>
-                      {fmtMoney(filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.bonus), 0))}
-                    </td>
-                    <td className={clsx('border border-slate-200 px-3 py-3 text-right dark:border-slate-700', payrollValueColorClass('deductions', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.deductions), 0)))}>
-                      {fmtMoney(filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.deductions), 0))}
-                    </td>
-                    <td className={clsx('border border-slate-200 px-3 py-3 text-right dark:border-slate-700', payrollValueColorClass('tax', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.tax), 0)))}>
-                      {fmtMoney(filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.tax), 0))}
-                    </td>
-                    <td className={clsx('border border-slate-200 px-3 py-3 text-right dark:border-slate-700', netSalaryStatusClass(totalNet))}>
-                      {fmtMoney(totalNet)}
-                    </td>
-                    <td className="border border-slate-200 px-3 py-3 dark:border-slate-700" colSpan={2} />
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </div>
-        )}
-      </section>
 
-      <section className="hidden overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 md:block">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1440px] border-collapse text-sm">
-            <thead className="bg-[#F1F5F9] text-xs font-black uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+          <div className="flex flex-wrap items-center gap-2">
+            {filteredRows.length > 0 && (
+              <label className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-950/40 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={allFilteredRowsIncludedInPrint}
+                  onChange={(event) => setAllFilteredEmployeesIncludedInPrint(event.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                Include all in print
+              </label>
+            )}
+            <button type="button" onClick={resetFilters} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+              <RotateCcw size={14} />
+              Reset
+            </button>
+            <button
+              type="button"
+              onClick={exportPayrollHistoryExcel}
+              disabled={!printRows.length}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white shadow-2xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <FileSpreadsheet size={14} />
+              Export Excel
+            </button>
+            <button
+              type="button"
+              onClick={printPayrollHistoryList}
+              disabled={!printRows.length}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <Printer size={14} className="text-slate-400" />
+              Print Payroll History
+            </button>
+          </div>
+        </div>
+
+        {/* Compact Filter Band */}
+        <div className="border-b border-slate-100 bg-slate-50/40 px-4 py-2.5 dark:border-slate-800 dark:bg-slate-950/30">
+          <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <select
+              aria-label="Payroll Month"
+              value={draftFilters.month}
+              onChange={(event) => updatePayrollFilter({ month: event.target.value })}
+              className={clsx(inputCls, 'h-9 w-full rounded-lg text-xs font-semibold shadow-2xs')}
+            >
+              {MONTH_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <select
+              aria-label="Payroll Year"
+              value={draftFilters.year}
+              onChange={(event) => updatePayrollFilter({ year: event.target.value })}
+              className={clsx(inputCls, 'h-9 w-full rounded-lg text-xs font-semibold shadow-2xs')}
+            >
+              {payrollYears.map((year) => <option key={year} value={year}>{year}</option>)}
+            </select>
+            <select
+              aria-label="Department"
+              value={draftFilters.department}
+              onChange={(event) => updatePayrollFilter({ department: event.target.value, employee: '' })}
+              className={clsx(inputCls, 'h-9 w-full rounded-lg text-xs font-semibold shadow-2xs')}
+            >
+              <option value="">All Departments</option>
+              {filterOptions('department').map((department) => <option key={department} value={department}>{department}</option>)}
+            </select>
+            <select
+              aria-label="Employee"
+              value={draftFilters.employee}
+              onChange={(event) => updatePayrollFilter({ employee: event.target.value })}
+              className={clsx(inputCls, 'h-9 w-full rounded-lg text-xs font-semibold shadow-2xs')}
+            >
+              <option value="">All Employees</option>
+              {rows
+                .filter((item) => !draftFilters.department || item.department === draftFilters.department)
+                .map((item) => <option key={item.employee_id} value={item.employee_id}>{item.employee_name}</option>)}
+            </select>
+            <select
+              aria-label="Payment Status"
+              value={draftFilters.status}
+              onChange={(event) => updatePayrollFilter({ status: event.target.value })}
+              className={clsx(inputCls, 'h-9 w-full rounded-lg text-xs font-semibold shadow-2xs')}
+            >
+              <option value="">All Status</option>
+              <option value="paid">Paid</option>
+              <option value="pending">Pending</option>
+            </select>
+            <select
+              aria-label="Branch"
+              value={draftFilters.branch}
+              onChange={(event) => updatePayrollFilter({ branch: event.target.value })}
+              className={clsx(inputCls, 'h-9 w-full rounded-lg text-xs font-semibold shadow-2xs')}
+            >
+              <option value="">All Branches</option>
+              {filterOptions('branch').map((branch) => <option key={branch} value={branch}>{branch}</option>)}
+            </select>
+          </div>
+        </div>
+
+        {/* Mobile Cards */}
+        <div className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
+          {loading ? (
+            <div className="p-8 text-center text-sm font-semibold text-slate-500">
+              Loading payroll history...
+            </div>
+          ) : filteredRows.length === 0 ? (
+            <div className="p-8 text-center text-sm font-semibold text-slate-500">
+              No payroll history rows match the selected filters.
+            </div>
+          ) : filteredRows.map((item, index) => (
+            <div key={item.employee_id} className="space-y-3 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-100 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                    {item.photo_url ? <img src={item.photo_url} alt={item.employee_name} className="h-full w-full object-cover" /> : item.employee_name?.charAt(0)?.toUpperCase() || '?'}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{index + 1}. {item.employee_name || '-'}</p>
+                    <p className="truncate text-xs text-slate-500">{[item.employee_code, item.department, item.position].filter(Boolean).join(' · ') || '-'}</p>
+                  </div>
+                </div>
+                <select
+                  value={item.status || 'pending'}
+                  disabled={!canSave || statusSavingId === item.employee_id}
+                  onChange={(event) => saveRowStatus(item, event.target.value)}
+                  className={clsx(
+                    'h-8 rounded-lg border px-2 text-xs font-bold capitalize outline-none transition disabled:cursor-not-allowed disabled:opacity-60',
+                    item.status === 'paid'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                      : 'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-300',
+                  )}
+                >
+                  <option value="pending">Pending</option>
+                  <option value="paid">Paid</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50/80 p-2.5 text-xs dark:bg-slate-800/40">
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Base</p>
+                  <p className={clsx('font-bold tabular-nums', payrollValueColorClass('baseSalary', item.summary?.baseSalary))}>{fmtMoney(item.summary?.baseSalary)}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Deductions</p>
+                  <p className={clsx('font-bold tabular-nums', payrollValueColorClass('deductions', item.summary?.deductions))}>{fmtMoney(item.summary?.deductions)}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Net Salary</p>
+                  <p className={clsx('font-extrabold tabular-nums', netSalaryStatusClass(item.net_salary))}>{fmtMoney(item.net_salary)}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={!printExcludedSet.has(String(item.employee_id))}
+                    onChange={(event) => setPrintEmployeeIncluded(item.employee_id, event.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  Include in print
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => printPayrollHistory(item)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-700 transition hover:bg-blue-100 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-300"
+                    aria-label={`Print payroll for ${item.employee_name}`}
+                  >
+                    <Printer size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openSummaryModal(item)}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    aria-label={`Edit payroll for ${item.employee_name}`}
+                  >
+                    <Pencil size={13} />
+                    Edit
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full min-w-[1320px] border-collapse text-xs">
+            <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
               <tr>
-                {['#', 'Print', 'Employee ID', 'Employee', 'Department', 'Position', 'Base Salary', 'Allowances', 'Overtime', 'Commission', 'Bonus', 'Deductions', 'Tax', 'Net Salary', 'Status', 'Action'].map((heading) => (
-                  <th key={heading} className="border border-slate-200 px-4 py-3 text-center dark:border-slate-700">{heading}</th>
+                {['#', 'Print', 'Employee ID', 'Employee', 'Department', 'Position', 'Base Salary', 'Allowances', 'Overtime', 'Commission', 'Bonus', 'Deductions', 'Tax', 'Net Salary', 'Status', 'Action'].map((heading, idx) => (
+                  <th
+                    key={heading}
+                    className={clsx(
+                      'px-3 py-2.5 whitespace-nowrap',
+                      idx >= 6 && idx <= 13 ? 'text-right' : idx <= 2 || idx >= 14 ? 'text-center' : 'text-left',
+                    )}
+                  >
+                    {heading}
+                  </th>
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
-                  <td className="border border-slate-200 px-4 py-10 text-center text-slate-500 dark:border-slate-700" colSpan={16}>
+                  <td className="px-4 py-10 text-center text-sm text-slate-500" colSpan={16}>
                     Loading payroll history...
                   </td>
                 </tr>
               ) : filteredRows.length === 0 ? (
                 <tr>
-                  <td className="border border-slate-200 px-4 py-10 text-center text-slate-500 dark:border-slate-700" colSpan={16}>
+                  <td className="px-4 py-10 text-center text-sm text-slate-500" colSpan={16}>
                     No payroll history rows match the selected filters.
                   </td>
                 </tr>
@@ -1604,73 +1627,72 @@ export default function PayrollHistoryPage({ user, appData, initialMonth }) {
                   <tr
                     key={item.employee_id}
                     className={clsx(
-                      index % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-[#F8FAFC] dark:bg-slate-950/40',
-                      'hover:bg-[#EFF6FF] dark:hover:bg-blue-950/20',
-                      isSelected && 'bg-[#DBEAFE] dark:bg-blue-950/40',
+                      'transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40',
+                      isSelected && 'bg-blue-50/60 dark:bg-blue-950/30',
                     )}
                   >
-                    <td className="border border-slate-200 px-4 py-3 text-center font-bold dark:border-slate-700">{index + 1}</td>
-                    <td className="border border-slate-200 px-4 py-3 text-center dark:border-slate-700">
+                    <td className="px-3 py-2.5 text-center font-semibold text-slate-500 tabular-nums">{index + 1}</td>
+                    <td className="px-3 py-2.5 text-center">
                       <input
                         type="checkbox"
                         checked={!printExcludedSet.has(String(item.employee_id))}
                         onChange={(event) => setPrintEmployeeIncluded(item.employee_id, event.target.checked)}
-                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                        className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                         aria-label={`Show ${item.employee_name || 'employee'} in list print`}
                       />
                     </td>
-                    <td className="border border-slate-200 px-4 py-3 text-center font-bold dark:border-slate-700">{item.employee_code || '-'}</td>
-                    <td className="border border-slate-200 px-4 py-3 dark:border-slate-700">
-                      <div className="flex items-center gap-3">
-                        <div className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-200 text-xs font-black text-slate-600 dark:bg-slate-700 dark:text-slate-200">
+                    <td className="px-3 py-2.5 text-center font-semibold text-slate-600 dark:text-slate-300">{item.employee_code || '-'}</td>
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <div className="grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-100 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-200">
                           {item.photo_url ? <img src={item.photo_url} alt={item.employee_name} className="h-full w-full object-cover" /> : item.employee_name?.charAt(0)?.toUpperCase() || '?'}
                         </div>
-                        <span className="font-black text-slate-900 dark:text-white">{item.employee_name || '-'}</span>
+                        <span className="font-bold text-slate-900 dark:text-white">{item.employee_name || '-'}</span>
                       </div>
                     </td>
-                    <td className="border border-slate-200 px-4 py-3 text-center font-semibold dark:border-slate-700">{item.department || '-'}</td>
-                    <td className="border border-slate-200 px-4 py-3 text-center font-semibold dark:border-slate-700">{item.position || '-'}</td>
-                    <td className={clsx('border border-slate-200 px-4 py-3 text-right font-bold dark:border-slate-700', payrollValueColorClass('baseSalary', item.summary?.baseSalary))}>{fmtMoney(item.summary?.baseSalary)}</td>
-                    <td className={clsx('border border-slate-200 px-4 py-3 text-right font-bold dark:border-slate-700', payrollValueColorClass('allowances', item.summary?.allowances))}>{fmtMoney(item.summary?.allowances)}</td>
-                    <td className={clsx('border border-slate-200 px-4 py-3 text-right font-bold dark:border-slate-700', payrollValueColorClass('overtime', item.summary?.overtime))}>{fmtMoney(item.summary?.overtime)}</td>
-                    <td className={clsx('border border-slate-200 px-4 py-3 text-right font-bold dark:border-slate-700', payrollValueColorClass('commission', item.summary?.commission))}>{fmtMoney(item.summary?.commission)}</td>
-                    <td className={clsx('border border-slate-200 px-4 py-3 text-right font-bold dark:border-slate-700', payrollValueColorClass('bonus', item.summary?.bonus))}>{fmtMoney(item.summary?.bonus)}</td>
-                    <td className={clsx('border border-slate-200 px-4 py-3 text-right font-bold dark:border-slate-700', payrollValueColorClass('deductions', item.summary?.deductions))}>{fmtMoney(item.summary?.deductions)}</td>
-                    <td className={clsx('border border-slate-200 px-4 py-3 text-right font-bold dark:border-slate-700', payrollValueColorClass('tax', item.summary?.tax))}>{fmtMoney(item.summary?.tax)}</td>
-                    <td className={clsx('border border-slate-200 px-4 py-3 text-right font-black dark:border-slate-700', netSalaryStatusClass(item.net_salary))}>{fmtMoney(item.net_salary)}</td>
-                    <td className="border border-slate-200 px-4 py-3 text-center dark:border-slate-700">
+                    <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300">{item.department || '-'}</td>
+                    <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300">{item.position || '-'}</td>
+                    <td className={clsx('px-3 py-2.5 text-right font-semibold tabular-nums', payrollValueColorClass('baseSalary', item.summary?.baseSalary))}>{fmtMoney(item.summary?.baseSalary)}</td>
+                    <td className={clsx('px-3 py-2.5 text-right font-semibold tabular-nums', payrollValueColorClass('allowances', item.summary?.allowances))}>{fmtMoney(item.summary?.allowances)}</td>
+                    <td className={clsx('px-3 py-2.5 text-right font-semibold tabular-nums', payrollValueColorClass('overtime', item.summary?.overtime))}>{fmtMoney(item.summary?.overtime)}</td>
+                    <td className={clsx('px-3 py-2.5 text-right font-semibold tabular-nums', payrollValueColorClass('commission', item.summary?.commission))}>{fmtMoney(item.summary?.commission)}</td>
+                    <td className={clsx('px-3 py-2.5 text-right font-semibold tabular-nums', payrollValueColorClass('bonus', item.summary?.bonus))}>{fmtMoney(item.summary?.bonus)}</td>
+                    <td className={clsx('px-3 py-2.5 text-right font-semibold tabular-nums', payrollValueColorClass('deductions', item.summary?.deductions))}>{fmtMoney(item.summary?.deductions)}</td>
+                    <td className={clsx('px-3 py-2.5 text-right font-semibold tabular-nums', payrollValueColorClass('tax', item.summary?.tax))}>{fmtMoney(item.summary?.tax)}</td>
+                    <td className={clsx('px-3 py-2.5 text-right font-extrabold tabular-nums', netSalaryStatusClass(item.net_salary))}>{fmtMoney(item.net_salary)}</td>
+                    <td className="px-3 py-2.5 text-center">
                       <select
                         value={item.status || 'pending'}
                         disabled={!canSave || statusSavingId === item.employee_id}
                         onChange={(event) => saveRowStatus(item, event.target.value)}
                         className={clsx(
-                          'h-9 rounded-lg border px-3 text-xs font-black capitalize outline-none transition disabled:cursor-not-allowed disabled:opacity-60',
+                          'h-7 rounded-lg border px-2 text-[11px] font-bold capitalize outline-none transition disabled:cursor-not-allowed disabled:opacity-60',
                           item.status === 'paid'
-                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                          : 'bg-orange-100 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300',
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                            : 'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-300',
                         )}
                       >
                         <option value="pending">Pending</option>
                         <option value="paid">Paid</option>
                       </select>
                     </td>
-                    <td className="border border-slate-200 px-4 py-3 text-center dark:border-slate-700">
-                      <div className="flex items-center justify-center gap-2">
+                    <td className="px-3 py-2.5 text-center">
+                      <div className="flex items-center justify-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => printPayrollHistory(item)}
-                          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-700 shadow-sm transition hover:bg-blue-100 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-300"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-700 transition hover:bg-blue-100 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-300"
                           aria-label={`Print payroll for ${item.employee_name}`}
                         >
-                          <Printer size={17} />
+                          <Printer size={14} />
                         </button>
                         <button
                           type="button"
                           onClick={() => openSummaryModal(item)}
-                          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-black text-slate-700 shadow-sm transition hover:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                          className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                           aria-label={`Edit payroll for ${item.employee_name}`}
                         >
-                          <Pencil size={16} />
+                          <Pencil size={13} />
                           Edit
                         </button>
                       </div>
@@ -1680,34 +1702,34 @@ export default function PayrollHistoryPage({ user, appData, initialMonth }) {
               })}
             </tbody>
             {!loading && filteredRows.length > 0 && (
-              <tfoot className="bg-[#F1F5F9] text-sm font-black text-slate-900 dark:bg-slate-800 dark:text-white">
+              <tfoot className="border-t border-slate-200 bg-slate-50/90 text-xs font-extrabold text-slate-900 dark:border-slate-700 dark:bg-slate-800/80 dark:text-white">
                 <tr>
-                  <td className="border border-slate-200 px-4 py-3 text-right dark:border-slate-700" colSpan={6}>Total</td>
-                  <td className={clsx('border border-slate-200 px-4 py-3 text-right dark:border-slate-700', payrollValueColorClass('baseSalary', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.baseSalary), 0)))}>
+                  <td className="px-3 py-2.5 text-right uppercase tracking-wider text-slate-500" colSpan={6}>Total</td>
+                  <td className={clsx('px-3 py-2.5 text-right tabular-nums', payrollValueColorClass('baseSalary', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.baseSalary), 0)))}>
                     {fmtMoney(filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.baseSalary), 0))}
                   </td>
-                  <td className={clsx('border border-slate-200 px-4 py-3 text-right dark:border-slate-700', payrollValueColorClass('allowances', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.allowances), 0)))}>
+                  <td className={clsx('px-3 py-2.5 text-right tabular-nums', payrollValueColorClass('allowances', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.allowances), 0)))}>
                     {fmtMoney(filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.allowances), 0))}
                   </td>
-                  <td className={clsx('border border-slate-200 px-4 py-3 text-right dark:border-slate-700', payrollValueColorClass('overtime', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.overtime), 0)))}>
+                  <td className={clsx('px-3 py-2.5 text-right tabular-nums', payrollValueColorClass('overtime', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.overtime), 0)))}>
                     {fmtMoney(filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.overtime), 0))}
                   </td>
-                  <td className={clsx('border border-slate-200 px-4 py-3 text-right dark:border-slate-700', payrollValueColorClass('commission', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.commission), 0)))}>
+                  <td className={clsx('px-3 py-2.5 text-right tabular-nums', payrollValueColorClass('commission', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.commission), 0)))}>
                     {fmtMoney(filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.commission), 0))}
                   </td>
-                  <td className={clsx('border border-slate-200 px-4 py-3 text-right dark:border-slate-700', payrollValueColorClass('bonus', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.bonus), 0)))}>
+                  <td className={clsx('px-3 py-2.5 text-right tabular-nums', payrollValueColorClass('bonus', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.bonus), 0)))}>
                     {fmtMoney(filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.bonus), 0))}
                   </td>
-                  <td className={clsx('border border-slate-200 px-4 py-3 text-right dark:border-slate-700', payrollValueColorClass('deductions', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.deductions), 0)))}>
+                  <td className={clsx('px-3 py-2.5 text-right tabular-nums', payrollValueColorClass('deductions', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.deductions), 0)))}>
                     {fmtMoney(filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.deductions), 0))}
                   </td>
-                  <td className={clsx('border border-slate-200 px-4 py-3 text-right dark:border-slate-700', payrollValueColorClass('tax', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.tax), 0)))}>
+                  <td className={clsx('px-3 py-2.5 text-right tabular-nums', payrollValueColorClass('tax', filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.tax), 0)))}>
                     {fmtMoney(filteredRows.reduce((total, item) => total + payrollNumber(item.summary?.tax), 0))}
                   </td>
-                  <td className={clsx('border border-slate-200 px-4 py-3 text-right dark:border-slate-700', netSalaryStatusClass(totalNet))}>
+                  <td className={clsx('px-3 py-2.5 text-right tabular-nums', netSalaryStatusClass(totalNet))}>
                     {fmtMoney(totalNet)}
                   </td>
-                  <td className="border border-slate-200 px-4 py-3 dark:border-slate-700" colSpan={2} />
+                  <td className="px-3 py-2.5" colSpan={2} />
                 </tr>
               </tfoot>
             )}

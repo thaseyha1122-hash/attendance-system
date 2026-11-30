@@ -51,243 +51,157 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
   /* ── Mobile view ──────────────────────────────────────────────── */
   return (
     <>
-      <div className="mx-auto w-full max-w-md space-y-4 p-3 pb-28 sm:hidden">
-
-        {/* ── Profile card ── */}
-        <div className="relative rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          {canEdit && (
-            <button
-              type="button"
-              onClick={() => setShowEdit(true)}
-              className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-500 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
-              aria-label="Edit profile"
-            >
-              <Pencil size={16} />
-            </button>
-          )}
-
-          <div className="flex items-start gap-4">
-            {/* Avatar */}
+      {/* ── Mobile layout (sm:hidden) ── */}
+      <div className="w-full space-y-3 pb-24 sm:hidden">
+        {/* Profile Header Card */}
+        <div className="rounded-xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-3.5">
             <div className="relative shrink-0">
-              <div className="h-[84px] w-[84px] overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div className="h-14 w-14 overflow-hidden rounded-full border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
                 {employee?.photo_url
                   ? <img className="h-full w-full object-cover" src={employee.photo_url} alt={fullName} />
-                  : <div className="grid h-full w-full place-items-center text-2xl font-bold text-emerald-700 dark:text-emerald-400">{initials(fullName)}</div>
+                  : <div className="grid h-full w-full place-items-center text-lg font-bold text-slate-700 dark:text-slate-200">{initials(fullName)}</div>
                 }
               </div>
               {canEdit && (
                 <button
                   type="button"
                   onClick={() => setShowEdit(true)}
-                  className="absolute bottom-0.5 right-0.5 grid h-7 w-7 place-items-center rounded-full bg-emerald-600 text-white shadow-md"
-                  aria-label="Change photo"
+                  className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  aria-label="Edit photo"
                 >
-                  <Camera size={13} />
+                  <Camera size={11} />
                 </button>
               )}
             </div>
 
-            {/* Info */}
-            <div className="min-w-0 flex-1 pt-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h4 className="text-xl font-bold text-slate-900 dark:text-slate-100">{fullName}</h4>
-                <StatusPill status={titleCase(employee?.status || 'active')} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <h4 className="truncate text-base font-bold text-slate-950 dark:text-white">{fullName}</h4>
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  {titleCase(employee?.status || "active")}
+                </span>
               </div>
-              <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{employee?.position?.name || roleName}</p>
-
-              <button
-                className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300"
-                onClick={copyCode}
-              >
-                {employee?.employee_code || '-'}
-                <Copy size={13} className="text-slate-400" />
-              </button>
-
-              <div className="mt-2 space-y-1 text-sm text-slate-600 dark:text-slate-400">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <Mail size={13} className="shrink-0 text-slate-400" />
-                  <span className="truncate">{user.email || '-'}</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Phone size={13} className="shrink-0 text-slate-400" />
-                  <span>{employee?.phone || '-'}</span>
-                </div>
-                {employee?.department?.name && (
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <Building2 size={13} className="shrink-0 text-slate-400" />
-                    <span className="truncate">{employee.department.name}</span>
-                  </div>
+              <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <button type="button" onClick={copyCode} className="inline-flex items-center gap-1 font-mono font-medium hover:text-slate-800 dark:hover:text-slate-200">
+                  {employee?.employee_code || "-"}
+                  <Copy size={11} />
+                </button>
+                {employee?.position?.name && (
+                  <>
+                    <span>·</span>
+                    <span className="truncate">{employee.position.name}</span>
+                  </>
                 )}
               </div>
             </div>
-          </div>
 
-          {/* Stats row inside card */}
-          <div className="mt-5 grid grid-cols-4 divide-x divide-slate-200 rounded-2xl border border-slate-200 py-3 dark:divide-slate-700 dark:border-slate-700">
-            {[
-              { label: 'Present',  value: presentCount,  Icon: CalendarCheck, color: 'text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-950/30' },
-              { label: 'Late',     value: lateCount,     Icon: Clock,         color: 'text-amber-500',   bg: 'bg-amber-50 dark:bg-amber-950/30' },
-              { label: 'Absent',   value: absentCount,   Icon: UserMinus,     color: 'text-rose-500',    bg: 'bg-rose-50 dark:bg-rose-950/30' },
-              { label: 'Half Day', value: halfDayCount,  Icon: Clock,         color: 'text-blue-500',    bg: 'bg-blue-50 dark:bg-blue-950/30' },
-            ].map((s) => (
-              <div key={s.label} className="px-1 text-center">
-                <div className={clsx('mx-auto mb-1.5 grid h-8 w-8 place-items-center rounded-full', s.bg)}>
-                  <s.Icon size={15} className={s.color} />
-                </div>
-                <p className={clsx('text-lg font-bold', s.color)}>{s.value}</p>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400">{s.label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* ── Today's Status ── */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between px-4 py-3">
-            <div className="flex items-center gap-2.5">
-              <div className="grid h-8 w-8 place-items-center rounded-full bg-blue-50 dark:bg-blue-950/30">
-                <Activity size={15} className="text-blue-600" />
-              </div>
-              <h4 className="font-bold text-slate-900 dark:text-slate-100">Today's Status</h4>
-            </div>
-            <StatusPill status={today ? titleCase(today.status) : 'Not Checked In'} />
-          </div>
-          <div className="divide-y divide-slate-100 px-4 dark:divide-slate-800">
-            <TodayRow icon={LocateFixed} iconColor="text-emerald-600" iconBg="bg-emerald-50 dark:bg-emerald-950/30"
-              label="Check In" time={formatTime(today?.check_in_at)} date={today?.check_in_at ? formatDate(today.check_in_at) : null} />
-            <TodayRow icon={MapPinned} iconColor="text-rose-500" iconBg="bg-rose-50 dark:bg-rose-950/30"
-              label="Check Out" time={formatTime(today?.check_out_at)} date={today?.check_out_at ? formatDate(today.check_out_at) : null} />
-            <TodayRow icon={BriefcaseBusiness} iconColor="text-slate-600 dark:text-slate-300" iconBg="bg-slate-100 dark:bg-slate-800"
-              label="Work Duration" time={formatDuration(today?.work_minutes)} />
-          </div>
-          <div className="h-1" />
-        </div>
-
-        {/* ── Attendance Summary ── */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="grid h-8 w-8 place-items-center rounded-full bg-blue-50 dark:bg-blue-950/30">
-                <Activity size={15} className="text-blue-600" />
-              </div>
-              <div>
-                <span className="font-bold text-slate-900 dark:text-slate-100">Attendance Summary </span>
-                <span className="text-sm text-slate-400">(This Month)</span>
-              </div>
-            </div>
-            <button className="text-sm font-semibold text-emerald-600">This Month</button>
-          </div>
-          <div className="mt-4 grid grid-cols-4 divide-x divide-slate-200 rounded-xl border border-slate-200 py-3 dark:divide-slate-700 dark:border-slate-700">
-            {summaryStats.map((s) => (
-              <div key={s.label} className="text-center">
-                <p className={clsx('text-xl font-bold', s.color)}>{s.value}</p>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400">{s.label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* ── Latest Location ── */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-3 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <MapPinned size={18} className="text-emerald-600" />
-              <h4 className="font-bold text-slate-900 dark:text-slate-100">Latest Location</h4>
-            </div>
-            <span className="text-xs font-semibold text-emerald-600">
-              {latestLoc?.recorded_at ? formatRelativeTime(latestLoc.recorded_at) : 'No data'}
-            </span>
-          </div>
-
-          {/* Map placeholder */}
-          <div className="relative h-32 overflow-hidden rounded-xl">
-            {/* Map background gradient */}
-            <div className="absolute inset-0 bg-[linear-gradient(160deg,#fef9c3_0%,#dcfce7_45%,#dbeafe_100%)]" />
-            {/* Fake road lines */}
-            <div className="absolute inset-0 opacity-25">
-              <div className="absolute left-0 right-0 top-[45%] h-px bg-amber-500" />
-              <div className="absolute left-0 right-0 top-[60%] h-px bg-amber-400" />
-              <div className="absolute bottom-0 left-[40%] top-0 w-px bg-amber-500" />
-              <div className="absolute bottom-0 left-[65%] top-0 w-px bg-amber-400" />
-            </div>
-            {/* Pin */}
-            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-full">
-              <div className="grid h-9 w-9 place-items-center rounded-full bg-emerald-500 shadow-lg shadow-emerald-500/50 ring-2 ring-white">
-                <MapPinned size={17} className="text-white" />
-              </div>
-              <div className="mx-auto h-2 w-2 rotate-45 bg-emerald-500" />
-            </div>
-            {/* Coordinates label */}
-            {latestLoc && (
-              <div className="absolute bottom-2 left-2 rounded-lg bg-white/90 px-2 py-1 text-[10px] font-semibold text-slate-700 shadow-sm">
-                {Number(latestLoc.latitude).toFixed(4)}, {Number(latestLoc.longitude).toFixed(4)}
-              </div>
-            )}
-            {!latestLoc && (
-              <div className="absolute inset-0 flex items-center justify-center">
-                <p className="text-xs font-medium text-slate-500">Current location not recorded yet</p>
-              </div>
-            )}
-          </div>
-          {latestLoc && (
-            <button
-              type="button"
-              className="mt-3 w-full rounded-xl border border-emerald-200 py-2.5 text-sm font-semibold text-emerald-700 dark:border-emerald-900 dark:text-emerald-400"
-              onClick={() => setActive('Route Map')}
-            >
-              View on Map
-            </button>
-          )}
-        </div>
-
-        {/* ── Work details ── */}
-        {employee && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <h4 className="mb-3 font-bold text-slate-900 dark:text-slate-100">Work Information</h4>
-            <div className="space-y-2.5 text-sm">
-              <MobileDetail label="Department" value={employee.department?.name} />
-              <MobileDetail label="Branch" value={employee.branch?.name} />
-              <MobileDetail label="Role" value={roleName} />
-              <MobileDetail label="Join Date" value={formatDate(employee.hire_date)} />
-            </div>
-          </div>
-        )}
-
-        {/* ── Recent attendance (mobile cards) ── */}
-        {attendanceRows.length > 0 && (
-          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between px-4 py-3">
-              <h4 className="font-bold text-slate-900 dark:text-slate-100">Recent Attendance</h4>
+            {canEdit && (
               <button
                 type="button"
-                className="text-sm font-semibold text-emerald-600"
-                onClick={() => setActive('My Attendance Reports')}
+                onClick={() => setShowEdit(true)}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
-                View all
+                <Pencil size={12} />
+                Edit
               </button>
-            </div>
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {attendanceRows.map((row) => (
-                <div key={row.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{formatDate(row.attendance_date)}</p>
-                    <p className="text-xs text-slate-500">
-                      In {formatTime(row.check_in_at)} · Out {formatTime(row.check_out_at)}
-                    </p>
-                  </div>
-                  <StatusPill status={titleCase(row.status)} />
-                </div>
-              ))}
-            </div>
+            )}
           </div>
+        </div>
+
+        {/* Monthly Attendance Strip */}
+        <div className="grid grid-cols-4 divide-x divide-slate-100 rounded-xl border border-slate-200/90 bg-white py-3 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+          {[
+            { label: "Present",  value: presentCount,  color: "text-slate-900 dark:text-white" },
+            { label: "Late",     value: lateCount,     color: "text-amber-600" },
+            { label: "Absent",   value: absentCount,   color: "text-rose-600"  },
+            { label: "Half Day", value: halfDayCount,  color: "text-sky-600"   },
+          ].map((s) => (
+            <div key={s.label} className="px-1 text-center">
+              <p className={clsx("text-base font-bold tabular-nums", s.color)}>{s.value}</p>
+              <p className="mt-0.5 text-[11px] text-slate-400">{s.label}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Personal Information */}
+        <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <div className="border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
+            <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200">Personal Information</h4>
+          </div>
+          <div className="divide-y divide-slate-100 px-4 dark:divide-slate-800">
+            {[
+              { label: "Full Name", value: fullName },
+              { label: "Phone Number", value: employee?.phone || "-" },
+              { label: "Email Address", value: user.email || "-" },
+              { label: "Join Date", value: formatDate(employee?.hire_date) || "-" },
+              { label: "Address", value: employee?.address || "-" },
+            ].map((item) => (
+              <div key={item.label} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{item.label}</span>
+                <span className="truncate text-right text-xs font-semibold text-slate-900 dark:text-slate-100">{item.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Work Information */}
+        <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <div className="border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
+            <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200">Work Information</h4>
+          </div>
+          <div className="divide-y divide-slate-100 px-4 dark:divide-slate-800">
+            {[
+              { label: "Department", value: employee?.department?.name || "-" },
+              { label: "Position", value: employee?.position?.name || "-" },
+              { label: "Branch", value: employee?.branch?.name || "-" },
+              { label: "Employment Type", value: titleCase(employee?.employment_type) || "-" },
+            ].map((item) => (
+              <div key={item.label} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{item.label}</span>
+                <span className="truncate text-right text-xs font-semibold text-slate-900 dark:text-slate-100">{item.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Account Information */}
+        <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <div className="border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
+            <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200">Account Information</h4>
+          </div>
+          <div className="divide-y divide-slate-100 px-4 dark:divide-slate-800">
+            {[
+              { label: "Username", value: user.name || "-" },
+              { label: "Role", value: roleName },
+              { label: "Account Status", value: titleCase(user.status || employee?.status || "active") },
+              { label: "Employee ID", value: employee?.employee_code || "-" },
+            ].map((item) => (
+              <div key={item.label} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{item.label}</span>
+                <span className="truncate text-right text-xs font-semibold text-slate-900 dark:text-slate-100">{item.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Telegram Subscription */}
+        {employee && (
+          <TelegramSubscriptionCard
+            employee={employee}
+            canEdit={canEdit}
+            onSaved={onProfileUpdated}
+          />
         )}
 
-        {/* ── Logout ── */}
+        {/* Logout */}
         <button
+          type="button"
           onClick={onLogout}
-          className="flex w-full items-center justify-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 py-4 font-semibold text-rose-600 transition hover:bg-rose-100 dark:border-rose-900/40 dark:bg-rose-950/20 dark:text-rose-400"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200/90 bg-white text-sm font-semibold text-rose-600 transition hover:bg-rose-50 dark:border-slate-800 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/20"
         >
-          <LogOut size={18} />
+          <LogOut size={16} />
           Logout
         </button>
       </div>
@@ -413,87 +327,13 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
               </div>
             </section>
 
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex items-center justify-between">
-                <h4 className="text-sm font-extrabold tracking-tight">Today's Status</h4>
-                <StatusPill status={today ? titleCase(today.status) : 'Not Checked In'} />
-              </div>
-              <div className="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
-                <TodayRow icon={LocateFixed} iconColor="text-emerald-600" iconBg="bg-emerald-50 dark:bg-emerald-950/30" label="Check In" time={formatTime(today?.check_in_at)} />
-                <TodayRow icon={MapPinned} iconColor="text-rose-500" iconBg="bg-rose-50 dark:bg-rose-950/30" label="Check Out" time={formatTime(today?.check_out_at)} />
-                <TodayRow icon={BriefcaseBusiness} iconColor="text-slate-600 dark:text-slate-300" iconBg="bg-slate-100 dark:bg-slate-800" label="Work Duration" time={formatDuration(today?.work_minutes)} />
-              </div>
-            </section>
-
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex items-center justify-between">
-                <h4 className="text-sm font-extrabold tracking-tight">Latest Location</h4>
-                <span className="text-xs font-semibold text-emerald-600">
-                  {latestLoc?.recorded_at ? formatRelativeTime(latestLoc.recorded_at) : 'No data'}
-                </span>
-              </div>
-              <div className="mt-3 grid h-28 place-items-center rounded-xl bg-[linear-gradient(135deg,#dbeafe,#dcfce7)] text-center text-slate-700 dark:bg-[linear-gradient(135deg,#0f2a3d,#10372c)] dark:text-slate-200">
-                <div>
-                  <MapPinned className="mx-auto mb-1.5 text-emerald-600" size={26} />
-                  <p className="px-3 text-xs font-semibold">
-                    {latestLoc ? `${Number(latestLoc.latitude).toFixed(5)}, ${Number(latestLoc.longitude).toFixed(5)}` : 'Current location not recorded yet'}
-                  </p>
-                </div>
-              </div>
-              {latestLoc && (
-                <button type="button" className="mt-3 text-sm font-semibold text-emerald-700 hover:underline dark:text-emerald-400" onClick={() => setActive('Route Map')}>
-                  View on Map
-                </button>
-              )}
-            </section>
-          </div>
-        </div>
-      </div>
-      {/* Attendance history table */}
-      <div className="hidden gap-6 sm:grid xl:grid-cols-[1.35fr_0.8fr]">
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <PanelHeader title="Attendance History" subtitle="Recent attendance records." actionLabel="View All" onAction={() => setActive('My Attendance Reports')} />
-          {attendanceRows.length === 0 ? <EmptyState text="No attendance history found." /> : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[920px] text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-950 dark:text-slate-400">
-                  <tr>{['Date', 'Check In', 'Check Out', 'Duration', 'Status', 'Check In Location', 'Check Out Location'].map((h) => <th key={h} className="px-5 py-3">{h}</th>)}</tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {attendanceRows.map((row) => (
-                    <tr key={row.id}>
-                      <td className="px-5 py-4">{formatDate(row.attendance_date)}</td>
-                      <td className="px-5 py-4">{formatTime(row.check_in_at)}</td>
-                      <td className="px-5 py-4">{formatTime(row.check_out_at)}</td>
-                      <td className="px-5 py-4">{formatDuration(row.work_minutes)}</td>
-                      <td className="px-5 py-4"><StatusPill status={titleCase(row.status)} /></td>
-                      <td className="max-w-[220px] px-5 py-4"><LocationLink attendance={row} type="check_in" /></td>
-                      <td className="max-w-[220px] px-5 py-4"><LocationLink attendance={row} type="check_out" /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <PanelHeader title="Employee Documents" subtitle="Profile documents and reports." actionLabel="Reports" onAction={() => setActive('Daily Reports')} />
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {ownReports.length === 0 ? <EmptyState text="No reports submitted yet." /> : ownReports.map((report) => (
-              <div key={report.id} className="flex items-center justify-between gap-3 p-4">
-                <div className="flex items-center gap-3">
-                  <div className="grid h-10 w-10 place-items-center rounded-lg bg-blue-50 text-blue-600">
-                    <FileText size={18} />
-                  </div>
-                  <div>
-                    <p className="font-semibold">{report.title}</p>
-                    <p className="text-xs text-slate-500">{formatDate(report.report_date)}</p>
-                  </div>
-                </div>
-                <StatusPill status={titleCase(report.status)} />
-              </div>
-            ))}
+            {employee && (
+              <TelegramSubscriptionCard
+                employee={employee}
+                canEdit={canEdit}
+                onSaved={onProfileUpdated}
+              />
+            )}
           </div>
         </div>
       </div>
@@ -786,7 +626,8 @@ function EditProfileModal({ user, employee, onClose, onSaved }) {
                   label="New Password"
                   value={form.new_password}
                   onChange={set('new_password')}
-                  placeholder="Leave blank to keep current"
+                  placeholder="Enter new password"
+                  autoComplete="new-password"
                   type={showPw ? 'text' : 'password'}
                   suffix={
                     <button type="button" onClick={() => setShowPw((p) => !p)} className="text-slate-400 transition hover:text-slate-600" aria-label={showPw ? 'Hide password' : 'Show password'}>
@@ -799,7 +640,8 @@ function EditProfileModal({ user, employee, onClose, onSaved }) {
                   label="Confirm New Password"
                   value={form.new_password_confirmation}
                   onChange={set('new_password_confirmation')}
-                  placeholder="Repeat new password"
+                  placeholder="Confirm new password"
+                  autoComplete="new-password"
                   type={showConfirmPw ? 'text' : 'password'}
                   suffix={
                     <button type="button" onClick={() => setShowConfirmPw((p) => !p)} className="text-slate-400 transition hover:text-slate-600" aria-label={showConfirmPw ? 'Hide password' : 'Show password'}>
@@ -879,7 +721,7 @@ function MiniInfo({ icon: Icon, label, value }) {
 const fieldInputCls = 'w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-70 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 dark:focus:bg-slate-800'
 const fieldReadOnlyCls = 'w-full rounded-xl border border-slate-200 bg-slate-100/70 px-3.5 py-2.5 text-sm font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-300'
 
-function EditField({ icon: Icon, label, value, onChange, placeholder, type = 'text', readOnly, multiline, suffix, hint, className = '' }) {
+function EditField({ icon: Icon, label, value, onChange, placeholder, type = 'text', autoComplete, readOnly, multiline, suffix, hint, className = '' }) {
   return (
     <div className={clsx('min-w-0', className)}>
       <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -893,7 +735,7 @@ function EditField({ icon: Icon, label, value, onChange, placeholder, type = 'te
         ) : multiline ? (
           <textarea rows={2} value={value || ''} onChange={onChange} placeholder={placeholder} className={clsx(fieldInputCls, 'resize-none')} />
         ) : (
-          <input type={type} value={value || ''} onChange={onChange} placeholder={placeholder} className={clsx(fieldInputCls, suffix && 'pr-10')} />
+          <input type={type} value={value || ''} onChange={onChange} placeholder={placeholder} autoComplete={autoComplete} className={clsx(fieldInputCls, suffix && 'pr-10')} />
         )}
         {suffix && !readOnly && !multiline && (
           <span className="absolute inset-y-0 right-0 grid w-10 place-items-center">{suffix}</span>
@@ -901,5 +743,240 @@ function EditField({ icon: Icon, label, value, onChange, placeholder, type = 'te
       </div>
       {hint && <p className="mt-1.5 text-[11px] leading-snug text-slate-400 dark:text-slate-500">{hint}</p>}
     </div>
+  )
+}
+
+function TelegramSubscriptionCard({ employee, canEdit, onSaved }) {
+  const currentId = employee?.telegram_chat_id || ''
+  const [editing, setEditing] = useState(false)
+  const [chatId, setChatId] = useState(currentId)
+  const [saving, setSaving] = useState(false)
+  const [connecting, setConnecting] = useState(false)
+  const [waitingToken, setWaitingToken] = useState('')
+  const [botUrl, setBotUrl] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    setChatId(employee?.telegram_chat_id || '')
+    if (employee?.telegram_chat_id) {
+      setWaitingToken('')
+      setBotUrl('')
+    }
+  }, [employee?.telegram_chat_id])
+
+  useEffect(() => {
+    if (!waitingToken) return undefined
+    let active = true
+    const check = async () => {
+      try {
+        const res = await api.get('/profile/telegram-connect-status', { params: { token: waitingToken } })
+        if (active && res.data?.connected) {
+          setWaitingToken('')
+          setBotUrl('')
+          await onSaved?.()
+        }
+      } catch {
+        // ignore transient polling error
+      }
+    }
+    const timer = window.setInterval(check, 2500)
+    const timeout = window.setTimeout(() => {
+      if (active) setWaitingToken('')
+    }, 90000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      window.clearTimeout(timeout)
+    }
+  }, [waitingToken, onSaved])
+
+  const isSubscribed = Boolean(currentId)
+
+  const connectWithTelegram = async () => {
+    setConnecting(true)
+    setError('')
+    try {
+      const res = await api.post('/profile/telegram-connect')
+      const { url, token } = res.data || {}
+      if (!url) throw new Error('Missing Telegram link')
+      setBotUrl(url)
+      setWaitingToken(token || '')
+      window.open(url, '_blank', 'noopener,noreferrer')
+    } catch (ex) {
+      setError(ex.response?.data?.message || 'Could not start Telegram connection.')
+    } finally {
+      setConnecting(false)
+    }
+  }
+
+  const checkNow = async () => {
+    if (!waitingToken) return
+    setConnecting(true)
+    try {
+      const res = await api.get('/profile/telegram-connect-status', { params: { token: waitingToken } })
+      if (res.data?.connected) {
+        setWaitingToken('')
+        setBotUrl('')
+        await onSaved?.()
+      } else {
+        setError('Not connected yet — open Telegram and tap Start first.')
+      }
+    } catch {
+      setError('Could not check connection status.')
+    } finally {
+      setConnecting(false)
+    }
+  }
+
+  const saveTelegram = async (nextId) => {
+    const trimmed = (nextId ?? chatId).trim()
+    if (trimmed && !/^-?\d+$/.test(trimmed)) {
+      setError('Chat ID must be numeric (e.g. 1793795246).')
+      return
+    }
+    setSaving(true)
+    setError('')
+    try {
+      const fd = new FormData()
+      fd.append('_method', 'PUT')
+      fd.append('telegram_chat_id', trimmed)
+      await api.post('/profile', fd)
+      setEditing(false)
+      await onSaved?.()
+    } catch (ex) {
+      setError(ex.response?.data?.message || 'Could not update Telegram subscription.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className="rounded-xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:rounded-2xl sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Bell size={15} className="text-sky-600 dark:text-sky-400" />
+          <h4 className="text-xs font-bold text-slate-900 dark:text-white sm:text-sm">Telegram Subscription</h4>
+        </div>
+        <span className={clsx(
+          'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold',
+          isSubscribed
+            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+            : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+        )}>
+          <span className={clsx('h-1.5 w-1.5 rounded-full', isSubscribed ? 'bg-emerald-500' : 'bg-slate-400')} />
+          {isSubscribed ? 'Subscribed' : 'Not Subscribed'}
+        </span>
+      </div>
+
+      <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+        Connect your Telegram account in one click to receive personal attendance &amp; request alerts.
+      </p>
+
+      {isSubscribed && !editing ? (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/50">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Connected Chat ID</p>
+            <p className="truncate font-mono text-xs font-bold text-slate-800 dark:text-slate-200">{currentId}</p>
+          </div>
+          {canEdit && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => saveTelegram('')}
+              className="h-7 shrink-0 rounded-md border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-rose-400"
+            >
+              Unsubscribe
+            </button>
+          )}
+        </div>
+      ) : waitingToken ? (
+        <div className="mt-3 space-y-2.5 rounded-xl border border-sky-200/80 bg-sky-50/60 p-3 dark:border-sky-900/50 dark:bg-sky-950/20">
+          <div className="flex items-center gap-2 text-xs font-semibold text-sky-800 dark:text-sky-200">
+            <Loader2 size={14} className="animate-spin text-sky-600" />
+            <span>Tap <strong>Start</strong> in Telegram to finish connecting…</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {botUrl && (
+              <a
+                href={botUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-8 items-center rounded-lg bg-sky-600 px-3 text-xs font-bold text-white transition hover:bg-sky-700"
+              >
+                Open Telegram
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={checkNow}
+              disabled={connecting}
+              className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              Check Now
+            </button>
+            <button
+              type="button"
+              onClick={() => { setWaitingToken(''); setBotUrl(''); setError('') }}
+              className="text-xs font-semibold text-slate-400 hover:text-slate-600"
+            >
+              Cancel
+            </button>
+          </div>
+          {error && <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">{error}</p>}
+        </div>
+      ) : editing ? (
+        <div className="mt-3 space-y-2">
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={chatId}
+              onChange={(e) => setChatId(e.target.value)}
+              placeholder="e.g. 1793795246"
+              className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 font-mono text-xs font-semibold text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+            />
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => saveTelegram()}
+              className="h-9 shrink-0 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+            >
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => { setEditing(false); setChatId(currentId); setError('') }}
+              className="h-9 shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+            >
+              Cancel
+            </button>
+          </div>
+          {error && <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">{error}</p>}
+        </div>
+      ) : (
+        <div className="mt-3 space-y-2">
+          <button
+            type="button"
+            disabled={connecting}
+            onClick={connectWithTelegram}
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 text-xs font-bold text-white shadow-xs transition hover:bg-sky-700 disabled:opacity-60"
+          >
+            {connecting ? <Loader2 size={14} className="animate-spin" /> : <Bell size={14} />}
+            Connect with Telegram
+          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => { setError(''); setEditing(true) }}
+              className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <Pencil size={13} className="text-slate-400" />
+              Enter Chat ID manually
+            </button>
+          )}
+          {error && <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">{error}</p>}
+        </div>
+      )}
+    </section>
   )
 }

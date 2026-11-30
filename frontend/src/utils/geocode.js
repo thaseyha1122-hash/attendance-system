@@ -1,17 +1,38 @@
+const LOCATION_LANG_KEY = 'gps_location_language'
+
+export function getLocationLanguage() {
+  try {
+    const val = localStorage.getItem(LOCATION_LANG_KEY)
+    return val === 'km' ? 'km' : 'en'
+  } catch {
+    return 'en'
+  }
+}
+
+export function setLocationLanguage(lang) {
+  try {
+    localStorage.setItem(LOCATION_LANG_KEY, lang === 'km' ? 'km' : 'en')
+  } catch {
+    // ignore storage errors
+  }
+}
+
 /** Reverse geocode lat/lng to a readable address (OpenStreetMap Nominatim). */
-export async function reverseGeocode(latitude, longitude) {
+export async function reverseGeocode(latitude, longitude, language) {
+  const lang = language === 'km' || language === 'en' ? language : getLocationLanguage()
   const params = new URLSearchParams({
     lat: String(latitude),
     lon: String(longitude),
     format: 'json',
     zoom: '14',
     addressdetails: '1',
+    'accept-language': lang,
   })
 
   const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, {
     headers: {
       Accept: 'application/json',
-      'Accept-Language': 'en',
+      'Accept-Language': lang,
       'User-Agent': 'AttendanceApp/1.0',
     },
   })

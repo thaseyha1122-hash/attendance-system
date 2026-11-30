@@ -419,9 +419,16 @@ export function MobileLoadingSheet({ show = true, message = 'Refreshing data...'
 
 export function FloatingSpinner({ message = 'Loading...' }) {
   return (
-    <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-      <Loader2 size={14} className="animate-spin text-emerald-600" />
-      {message}
+    <div className="flex w-full items-center justify-center py-4">
+      <div className="inline-flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-2.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <span className="relative flex h-5 w-5 items-center justify-center">
+          <span className="absolute inset-0 rounded-full border-2 border-slate-200 dark:border-slate-700" />
+          <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-blue-600 dark:border-t-blue-400" />
+        </span>
+        <span className="text-xs font-semibold tracking-wide text-slate-600 dark:text-slate-300">
+          {message}
+        </span>
+      </div>
     </div>
   )
 }

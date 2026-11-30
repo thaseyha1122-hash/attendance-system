@@ -37,7 +37,7 @@ export function ResponsiveReportTable({
 }) {
   if (loading) {
     return (
-      <div className="py-12">
+      <div className="flex items-center justify-center py-12">
         <FloatingSpinner message={loadingText} />
       </div>
     )

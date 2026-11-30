@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Employee;
 use App\Models\PermissionRequest;
 use App\Models\TelegramPermissionReviewAction;
 use App\Models\User;
 use App\Services\TelegramNotificationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class TelegramWebhookController extends Controller
 {
@@ -90,6 +92,27 @@ class TelegramWebhookController extends Controller
 
         $chatId = (string) data_get($message, 'chat.id', '');
         $reason = trim((string) data_get($message, 'text', ''));
+
+        if ($chatId !== '' && preg_match('/^\/start\s+connect_([A-Za-z0-9]+)$/', $reason, $matches)) {
+            $employeeId = Cache::pull("telegram_connect:{$matches[1]}");
+            if ($employeeId) {
+                Employee::query()->whereKey($employeeId)->update(['telegram_chat_id' => $chatId]);
+                $telegram->sendReply(
+                    $chatId,
+                    '✅ Telegram connected to your Attendance account! You will now receive personal alerts here.',
+                    null,
+                    data_get($message, 'message_id')
+                );
+            } else {
+                $telegram->sendReply(
+                    $chatId,
+                    '⚠️ This connection link has expired. Please click Connect with Telegram again from your Profile.',
+                    null,
+                    data_get($message, 'message_id')
+                );
+            }
+            return;
+        }
 
         if ($chatId === '' || $reason === '' || str_starts_with($reason, '/')) {
             return;
