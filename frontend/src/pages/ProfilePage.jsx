@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Activity, BriefcaseBusiness, Building2, CalendarCheck, Camera,
+  Activity, BadgeCheck, BriefcaseBusiness, Building2, CalendarCheck, Camera,
   CheckCircle2, ChevronLeft, Clock, Copy, Download, Eye, EyeOff, FileText, KeyRound,
   Bell, LocateFixed, LogOut, Loader2, Mail, MapPinned, Pencil, Phone,
-  UserMinus, UserRound, Users, X,
+  ScanFace, ShieldCheck, UserMinus, UserRound, Users, X,
 } from 'lucide-react'
 import clsx from 'clsx'
-import { api } from '../services/api'
+import { api, faceService } from '../services/api'
+import FaceRegistrationModal from '../components/face/FaceRegistrationModal'
 import { compressImageForUpload } from '../utils/imageCapture'
 import { EmptyState, PanelHeader, StatusPill } from '../components/shared/UI'
 import {
@@ -35,7 +36,9 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
   const latestLoc    = appData.dashboard?.live_locations?.[0]
 
   const [showEdit, setShowEdit] = useState(false)
-  const canEdit = (canUpdateOwnProfile(user) || canUpdateAllProfiles(user)) && Boolean(employee)
+  const isFaceVerified = employee?.face_template_status === 'registered'
+  const canManageFace = canUpdateAllProfiles(user)
+  const canEdit = (canUpdateOwnProfile(user) || canManageFace) && Boolean(employee)
 
   const copyCode = () => {
     if (employee?.employee_code) navigator.clipboard?.writeText(employee.employee_code).catch(() => {})
@@ -78,6 +81,15 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h4 className="break-words text-lg font-bold leading-snug text-slate-950 dark:text-white">{fullName}</h4>
+                {isFaceVerified && (
+                  <span
+                    title="Face Verified"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-600 dark:bg-blue-950/50 dark:text-blue-400"
+                  >
+                    <BadgeCheck size={13} className="text-blue-600 dark:text-blue-400" />
+                    Verified
+                  </span>
+                )}
                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                   {titleCase(employee?.status || "active")}
@@ -188,6 +200,10 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
 
         {/* Telegram Subscription */}
         {employee && (
+          <FaceRegistrationCard employee={employee} canManageFace={canManageFace} onUpdated={onProfileUpdated} />
+        )}
+
+        {employee && (
           <TelegramSubscriptionCard
             employee={employee}
             canEdit={canEdit}
@@ -243,6 +259,15 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
               <div className="min-w-0 pb-1 pt-16 sm:pt-0">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h3 className="break-words text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">{fullName}</h3>
+                  {isFaceVerified && (
+                    <span
+                      title="Face Verified"
+                      className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-600 dark:bg-blue-950/50 dark:text-blue-400"
+                    >
+                      <BadgeCheck size={15} className="text-blue-600 dark:text-blue-400" />
+                      Face Verified
+                    </span>
+                  )}
                   <StatusPill status={titleCase(employee?.status || user.status || 'active')} />
                 </div>
                 <p className="mt-0.5 text-sm font-medium text-slate-500 dark:text-slate-400">{employee?.position?.name || roleName}</p>
@@ -326,6 +351,10 @@ export default function ProfilePage({ user, appData, setActive, onLogout, onProf
                 ].map((s) => <DesktopMiniStat key={s.label} {...s} />)}
               </div>
             </section>
+
+            {employee && (
+              <FaceRegistrationCard employee={employee} canManageFace={canManageFace} onUpdated={onProfileUpdated} />
+            )}
 
             {employee && (
               <TelegramSubscriptionCard
@@ -978,6 +1007,96 @@ function TelegramSubscriptionCard({ employee, canEdit, onSaved }) {
           )}
           {error && <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">{error}</p>}
         </div>
+      )}
+    </section>
+  )
+}
+
+function FaceRegistrationCard({ employee, canManageFace = false, onUpdated }) {
+  const [profile, setProfile] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [modalOpen, setModalOpen] = useState(false)
+
+  const loadProfile = useCallback(async () => {
+    setLoading(true)
+    try {
+      const data = await faceService.profile(employee?.id)
+      setProfile(data)
+    } catch {
+      setProfile({ status: employee?.face_template_status || 'not_registered', template_count: 0 })
+    } finally {
+      setLoading(false)
+    }
+  }, [employee?.id, employee?.face_template_status])
+
+  useEffect(() => {
+    loadProfile()
+  }, [loadProfile])
+
+  const status = profile?.status || employee?.face_template_status || 'not_registered'
+  const isRegistered = status === 'registered'
+  const needsUpdate = status === 'update_required'
+
+  return (
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className={clsx(
+            'grid h-10 w-10 shrink-0 place-items-center rounded-xl',
+            isRegistered
+              ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400'
+              : needsUpdate
+                ? 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400'
+                : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+          )}>
+            <ScanFace size={19} />
+          </div>
+          <div>
+            <h4 className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">Face Verification</h4>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {loading
+                ? 'Checking face profile…'
+                : isRegistered
+                  ? `${profile?.template_count || 3} face samples registered`
+                  : needsUpdate
+                    ? 'Please update your registered face'
+                    : 'Register your face for check-in/out'}
+            </p>
+          </div>
+        </div>
+        <span className={clsx(
+          'rounded-full px-2.5 py-0.5 text-[11px] font-bold',
+          isRegistered
+            ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400'
+            : needsUpdate
+              ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+        )}>
+          {isRegistered ? 'Registered' : needsUpdate ? 'Update Required' : 'Not Registered'}
+        </span>
+      </div>
+
+      {(!isRegistered || canManageFace) && (
+        <>
+          <button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            className="mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700"
+          >
+            <ShieldCheck size={15} />
+            {isRegistered ? 'Update Face Registration' : 'Register Face'}
+          </button>
+
+          <FaceRegistrationModal
+            open={modalOpen}
+            onClose={() => setModalOpen(false)}
+            onSaved={(saved) => {
+              setProfile(saved)
+              setModalOpen(false)
+              onUpdated?.()
+            }}
+          />
+        </>
       )}
     </section>
   )

@@ -704,7 +704,10 @@ export default function LoginPage({
               )}
             </AnimatePresence>
             <p className="mt-8 text-center text-xs text-slate-400 dark:text-slate-500">
-              © {new Date().getFullYear()} NEXORA Digital Technology. {lang === 'km' ? 'រក្សាសិទ្ធិគ្រប់យ៉ាង។ · កំណែ 1.0.0' : 'All rights reserved. · Version 1.0.0'}
+              {import.meta.env.VITE_FOOTER_COMPANY && `© ${import.meta.env.VITE_FOOTER_COMPANY}. `}
+              {lang === 'km'
+                ? `រក្សាសិទ្ធិគ្រប់យ៉ាង។ · កំណែ ${import.meta.env.VITE_APP_VERSION || '1.0.0'}`
+                : `All rights reserved. · Version ${import.meta.env.VITE_APP_VERSION || '1.0.0'}`}
             </p>
           </motion.div>
         </section>

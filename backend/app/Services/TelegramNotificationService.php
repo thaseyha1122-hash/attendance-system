@@ -18,6 +18,17 @@ use Illuminate\Support\Facades\Log;
 
 class TelegramNotificationService
 {
+    private function telegramHttp(int $timeout = 15): \Illuminate\Http\Client\PendingRequest
+    {
+        $options = ['proxy' => false];
+
+        if (app()->isLocal() && filter_var(env('TELEGRAM_SSL_VERIFY', false), FILTER_VALIDATE_BOOLEAN) === false) {
+            $options['verify'] = false;
+        }
+
+        return Http::withOptions($options)->timeout($timeout);
+    }
+
     public static function decryptToken(?string $value): ?string
     {
         if (! $value || trim($value) === '') {
@@ -174,7 +185,7 @@ class TelegramNotificationService
                 $payload['message_thread_id'] = $threadId;
             }
 
-            $response = Http::withOptions(['proxy' => false])->timeout(15)
+            $response = $this->telegramHttp(15)
                 ->post("https://api.telegram.org/bot{$token}/sendPhoto", $payload);
 
             $body = $response->json();
@@ -247,7 +258,7 @@ class TelegramNotificationService
                 $payload['message_thread_id'] = $threadId;
             }
 
-            $response = Http::withOptions(['proxy' => false])->timeout(15)->post("https://api.telegram.org/bot{$token}/sendPhoto", $payload);
+            $response = $this->telegramHttp(15)->post("https://api.telegram.org/bot{$token}/sendPhoto", $payload);
             $body     = $response->json();
 
             if (! ($body['ok'] ?? false)) {
@@ -346,7 +357,7 @@ class TelegramNotificationService
         }
 
         try {
-            $response = Http::withOptions(['proxy' => false])->timeout(10)->post("https://api.telegram.org/bot{$token}/answerCallbackQuery", [
+            $response = $this->telegramHttp(10)->post("https://api.telegram.org/bot{$token}/answerCallbackQuery", [
                 'callback_query_id' => $callbackQueryId,
                 'text' => $text,
                 'show_alert' => $alert,
@@ -444,7 +455,7 @@ class TelegramNotificationService
                 $payload['message_thread_id'] = $threadId;
             }
 
-            $response = Http::withOptions(['proxy' => false])->timeout(20)
+            $response = $this->telegramHttp(20)
                 ->post("https://api.telegram.org/bot{$token}/sendMediaGroup", $payload);
 
             $body = $response->json();
@@ -722,7 +733,7 @@ class TelegramNotificationService
                 $payload['message_thread_id'] = $threadId;
             }
 
-            $response = Http::withOptions(['proxy' => false])->timeout(15)->post("https://api.telegram.org/bot{$token}/sendPhoto", $payload);
+            $response = $this->telegramHttp(15)->post("https://api.telegram.org/bot{$token}/sendPhoto", $payload);
             $body     = $response->json();
 
             if (! ($body['ok'] ?? false)) {
@@ -786,7 +797,7 @@ class TelegramNotificationService
         }
 
         try {
-            $response = Http::withOptions(['proxy' => false])->timeout(10)->get("https://api.telegram.org/bot{$token}/getMe");
+            $response = $this->telegramHttp(10)->get("https://api.telegram.org/bot{$token}/getMe");
             $body     = $response->json();
 
             if (! ($body['ok'] ?? false)) {
@@ -815,8 +826,7 @@ class TelegramNotificationService
         }
 
         try {
-            $response = Http::withOptions(['proxy' => false])
-                ->timeout(8)
+            $response = $this->telegramHttp(8)
                 ->get("https://api.telegram.org/bot{$token}/getUpdates", ['limit' => 50]);
 
             $body = $response->json();
@@ -858,7 +868,7 @@ class TelegramNotificationService
                 $payload['message_thread_id'] = $threadId;
             }
 
-            $response = Http::withOptions(['proxy' => false])->timeout(20)
+            $response = $this->telegramHttp(20)
                 ->post("https://api.telegram.org/bot{$token}/sendPhoto", $payload);
 
             $body = $response->json();
@@ -911,7 +921,7 @@ class TelegramNotificationService
                 $payload['reply_markup'] = $replyMarkup;
             }
 
-            $response = Http::withOptions(['proxy' => false])->timeout(10)->post("https://api.telegram.org/bot{$token}/sendMessage", $payload);
+            $response = $this->telegramHttp(10)->post("https://api.telegram.org/bot{$token}/sendMessage", $payload);
             $body     = $response->json();
 
             if (! ($body['ok'] ?? false)) {

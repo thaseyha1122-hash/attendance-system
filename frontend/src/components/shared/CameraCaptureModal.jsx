@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Camera, CheckCircle2, Lightbulb, Loader2, ScanFace, ShieldCheck, X } from 'lucide-react'
 import clsx from 'clsx'
-import { detectFaceInLiveFrame } from '../../utils/faceDetection'
+import { detectFaceInLiveFrame, preloadFaceDetector } from '../../utils/faceDetection'
 import { detectPhonePhotoSpoofInVideo } from '../../utils/selfieSpoofDetection'
 
 const CAMERA_VIDEO_CONSTRAINTS = {
-  width: { ideal: 1280, max: 1280 },
-  height: { ideal: 960, max: 960 },
+  width: { ideal: 720, max: 1280 },
+  height: { ideal: 540, max: 960 },
 }
 
 const MAX_CAPTURE_SIDE = 960
-const LIVE_FACE_SAMPLE_MS = 280
+const LIVE_FACE_SAMPLE_MS = 150
 const ACTION_MOVE_X = 0.045
 const ACTION_SIZE_CHANGE = 0.10
 const CENTER_MIN_X = 0.25
@@ -63,7 +63,7 @@ function isFaceCentered(metrics) {
 
 export default function CameraCaptureModal({
   title = 'Verify Your Face',
-  subtitle = 'Look at the camera',
+  subtitle = 'សូមមើលទៅកាន់កាមេរ៉ា',
   facingMode = 'user',
   autoCaptureOnFace = false,
   onClose,
@@ -74,6 +74,7 @@ export default function CameraCaptureModal({
   const liveFaceBusyRef = useRef(false)
   const liveFaceStartRef = useRef(null)
   const autoCaptureDoneRef = useRef(false)
+  const faceTelemetryRef = useRef(null)
   const [status, setStatus] = useState('starting')
   const [liveFaceStatus, setLiveFaceStatus] = useState(autoCaptureOnFace ? 'checking' : 'idle')
   const [liveFaceMessage, setLiveFaceMessage] = useState(autoCaptureOnFace ? 'ដាក់មុខឱ្យចំកណ្តាលកាមេរ៉ា។' : 'Position your face in the frame')
@@ -104,7 +105,10 @@ export default function CameraCaptureModal({
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
     if (!blob) return
 
-    onCapture(new File([blob], `camera-${Date.now()}.jpg`, { type: 'image/jpeg', lastModified: Date.now() }))
+    onCapture(
+      new File([blob], `camera-${Date.now()}.jpg`, { type: 'image/jpeg', lastModified: Date.now() }),
+      faceTelemetryRef.current,
+    )
   }, [canCapture, isFront, onCapture])
 
   useEffect(() => {
@@ -113,6 +117,7 @@ export default function CameraCaptureModal({
     liveFaceStartRef.current = null
 
     async function startCamera() {
+      if (autoCaptureOnFace) preloadFaceDetector()
       if (!navigator.mediaDevices?.getUserMedia) {
         setStatus('error')
         setError('Camera is not available in this browser.')
@@ -196,12 +201,31 @@ export default function CameraCaptureModal({
           return
         }
 
+        if (result.embedding) {
+          faceTelemetryRef.current = {
+            embedding: result.embedding,
+            livenessScore: result.livenessScore,
+            antispoofScore: result.antispoofScore,
+          }
+        }
+
         const spoofResult = detectPhonePhotoSpoofInVideo(video)
         if (spoofResult.suspicious) {
           liveFaceStartRef.current = null
           stepIndex = 0
           setLiveFaceStatus('checking')
           setLiveFaceMessage('កុំប្រើរូបមុខពីទូរស័ព្ទ ក្រដាស ឬអេក្រង់ផ្សេង។')
+          return
+        }
+
+        if (
+          (result.livenessScore !== null && result.livenessScore < 0.38)
+          || (result.antispoofScore !== null && result.antispoofScore < 0.38)
+        ) {
+          liveFaceStartRef.current = null
+          stepIndex = 0
+          setLiveFaceStatus('checking')
+          setLiveFaceMessage('សូមប្រើមុខមនុស្សផ្ទាល់ក្រោមពន្លឺច្បាស់។')
           return
         }
 
@@ -220,7 +244,7 @@ export default function CameraCaptureModal({
 
         const activeStep = challenges[stepIndex]
         const elapsed = Date.now() - stepStartedAt
-        if (elapsed < 250 || !checkChallengePassed(activeStep, liveFaceStartRef.current, result.metrics)) {
+        if (elapsed < 120 || !checkChallengePassed(activeStep, liveFaceStartRef.current, result.metrics)) {
           setLiveFaceStatus('checking')
           setLiveFaceMessage(CHALLENGE_LABELS[activeStep])
           return
@@ -240,7 +264,7 @@ export default function CameraCaptureModal({
         autoCaptureDoneRef.current = true
         window.setTimeout(() => {
           if (!cancelled) capture(true)
-        }, 120)
+        }, 50)
       } finally {
         liveFaceBusyRef.current = false
       }
@@ -262,33 +286,67 @@ export default function CameraCaptureModal({
     : <ScanFace size={14} className="shrink-0 opacity-80" />
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-sm sm:p-6">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
       <style>{SCAN_STYLES}</style>
 
-      <div className="w-full max-w-sm overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 md:grid md:max-w-3xl md:grid-cols-[1.25fr_0.95fr] md:rounded-2xl">
-        {/* Mobile Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 md:hidden">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
-              <ScanFace size={22} />
+      <div className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-y-auto rounded-3xl border border-slate-200/80 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
+              <ScanFace size={20} />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{title}</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
+            <div className="min-w-0">
+              <h3 className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">{title}</h3>
+              <p className="truncate text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="grid h-8 w-8 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-          >
-            <X size={16} />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowTips((v) => !v)}
+              aria-label="Quick tips"
+              title="Quick tips"
+              className={clsx(
+                'grid h-9 w-9 place-items-center rounded-xl border transition',
+                showTips
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-600 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400'
+                  : 'border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800',
+              )}
+            >
+              <Lightbulb size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 text-slate-500 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+            >
+              <X size={16} />
+            </button>
+          </div>
         </div>
 
+        {/* Collapsible Tips */}
+        {showTips && (
+          <div className="border-b border-slate-100 bg-slate-50/90 px-5 py-3 dark:border-slate-800 dark:bg-slate-800/50">
+            <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              <Lightbulb size={12} className="text-emerald-500" />
+              គន្លឹះរហ័ស
+            </p>
+            <ul className="space-y-1">
+              {TIPS.map((tip) => (
+                <li key={tip} className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                  <span>{tip}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {/* Camera Viewport */}
-        <div className="relative aspect-[3/4] w-full overflow-hidden bg-slate-950 md:aspect-auto md:min-h-[420px]">
+        <div className="relative h-[min(58dvh,420px)] min-h-[300px] w-full shrink-0 overflow-hidden bg-slate-950 sm:h-[440px]">
           {status !== 'error' && (
             <video
               ref={videoRef}
@@ -304,38 +362,40 @@ export default function CameraCaptureModal({
 
           {status === 'ready' && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="absolute h-[60%] w-[65%] rounded-[3rem] shadow-[0_0_0_9999px_rgba(0,0,0,0.48)] md:h-[68%] md:w-[54%]" />
-              <div className="relative h-[60%] w-[65%] md:h-[68%] md:w-[54%]">
-                <span className="absolute left-0 top-0 block h-10 w-10 rounded-tl-[2.2rem] border-l-[3px] border-t-[3px] border-emerald-400" />
-                <span className="absolute right-0 top-0 block h-10 w-10 rounded-tr-[2.2rem] border-r-[3px] border-t-[3px] border-emerald-400" />
-                <span className="absolute bottom-0 left-0 block h-10 w-10 rounded-bl-[2.2rem] border-b-[3px] border-l-[3px] border-emerald-400" />
-                <span className="absolute bottom-0 right-0 block h-10 w-10 rounded-br-[2.2rem] border-b-[3px] border-r-[3px] border-emerald-400" />
+              <div
+                className={clsx(
+                  'relative h-[76%] w-[68%] rounded-full border-[3px] shadow-[0_0_0_9999px_rgba(2,6,23,0.52)] transition-colors duration-300 sm:w-[62%]',
+                  autoCaptureOnFace && liveFaceStatus === 'passed'
+                    ? 'border-emerald-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.52),0_0_24px_rgba(52,211,153,0.35)]'
+                    : 'border-white/75',
+                )}
+              >
                 {(!autoCaptureOnFace || liveFaceStatus !== 'passed') && (
-                  <div className="face-scan-line absolute inset-x-5 h-[2px] bg-gradient-to-r from-transparent via-emerald-400 to-transparent" />
+                  <div className="face-scan-line absolute inset-x-4 h-[2px] bg-gradient-to-r from-transparent via-emerald-400 to-transparent" />
                 )}
               </div>
             </div>
           )}
 
           {status === 'ready' && (
-            <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 backdrop-blur-sm">
+            <div className="absolute left-3.5 top-3.5 flex items-center gap-1.5 rounded-full bg-slate-950/65 px-2.5 py-1 backdrop-blur-md">
               <span className="live-dot h-2 w-2 rounded-full bg-emerald-400" />
-              <span className="text-[10px] font-bold uppercase tracking-widest text-white">Live</span>
+              <span className="text-[10px] font-bold tracking-wider text-white">ផ្ទាល់</span>
             </div>
           )}
 
           {status === 'ready' && (
-            <div className="absolute right-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-white/85 backdrop-blur-sm">
-              Front
+            <div className="absolute right-3.5 top-3.5 rounded-full bg-slate-950/65 px-2.5 py-1 text-[10px] font-semibold tracking-wider text-white/85 backdrop-blur-md">
+              {isFront ? 'ខាងមុខ' : 'ខាងក្រោយ'}
             </div>
           )}
 
           {status === 'ready' && (
-            <div className="absolute bottom-4 left-0 right-0 flex justify-center">
-              <span className="flex max-w-[92%] items-center gap-2 rounded-full bg-black/60 px-4 py-1.5 text-xs font-medium text-white backdrop-blur-sm sm:text-sm">
+            <div className="absolute inset-x-3 bottom-3.5 flex justify-center">
+              <div className="flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-slate-950/75 px-4 py-1.5 text-center text-xs font-medium text-white shadow-lg backdrop-blur-md">
                 {statusIcon}
-                <span className="truncate">{autoCaptureOnFace ? liveFaceMessage : 'Position your face in the frame'}</span>
-              </span>
+                <span>{autoCaptureOnFace ? liveFaceMessage : 'សូមដាក់មុខឱ្យចំកណ្តាលស៊ុម'}</span>
+              </div>
             </div>
           )}
 
@@ -345,126 +405,72 @@ export default function CameraCaptureModal({
                 <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10 backdrop-blur-sm">
                   <Loader2 size={26} className="animate-spin text-emerald-400" />
                 </div>
-                <p className="text-sm font-semibold text-white/90">Opening camera...</p>
+                <p className="text-sm font-semibold text-white/90">កំពុងបើកកាមេរ៉ា...</p>
               </div>
             </div>
           )}
 
           {status === 'error' && (
-            <div className="grid h-full min-h-[260px] place-items-center bg-slate-950 p-6 text-center">
+            <div className="grid h-full place-items-center bg-slate-950 p-6 text-center">
               <div>
                 <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-rose-500/20">
                   <Camera size={26} className="text-rose-400" />
                 </div>
-                <p className="font-semibold text-white">Could not open camera</p>
+                <p className="font-semibold text-white">មិនអាចបើកកាមេរ៉ាបានទេ</p>
                 <p className="mt-2 text-xs text-white/60 sm:text-sm">{error}</p>
               </div>
             </div>
           )}
         </div>
 
-        {/* Right Panel (Desktop) / Bottom Controls (Mobile) */}
-        <div className="flex flex-col justify-between p-5 md:border-l md:border-slate-100 md:p-6 dark:md:border-slate-800">
-          {/* Desktop Header */}
-          <div className="hidden items-start justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800 md:flex">
-            <div className="flex items-center gap-3">
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
-                <ScanFace size={22} />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-950 dark:text-white">{title}</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="grid h-8 w-8 place-items-center rounded-xl border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-700 dark:border-slate-700 dark:hover:bg-slate-800"
-            >
-              <X size={16} />
-            </button>
-          </div>
-
-          {/* Capture / Auto-Capture Controls */}
-          <div className="my-auto py-2 md:py-5">
-            <div className="flex items-center justify-between md:flex-col md:gap-4">
-              <div className="h-12 w-12 md:hidden" aria-hidden="true" />
-
-              {autoCaptureOnFace ? (
-                <div className="flex flex-col items-center gap-2 text-center">
-                  <div
-                    aria-live="polite"
-                    className={clsx(
-                      'grid h-16 w-16 place-items-center rounded-full text-white shadow-lg transition md:h-20 md:w-20',
-                      liveFaceStatus === 'passed'
-                        ? 'bg-emerald-500 shadow-emerald-500/40'
-                        : 'bg-slate-700 shadow-slate-900/30',
-                    )}
-                  >
-                    {status === 'starting'
-                      ? <Loader2 size={26} className="animate-spin" />
-                      : liveFaceStatus === 'passed' ? <CheckCircle2 size={26} /> : <ScanFace size={26} />
-                    }
-                  </div>
-                  <p className="hidden text-xs font-medium text-slate-500 dark:text-slate-400 md:block">
-                    {liveFaceStatus === 'passed' ? 'Capturing automatically…' : 'Auto-capture active when face is detected'}
-                  </p>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => capture()}
-                  disabled={!canCapture}
-                  title="Capture selfie"
-                  className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg shadow-emerald-600/30 transition hover:bg-emerald-700 active:scale-95 disabled:opacity-50 md:h-11 md:w-full md:gap-2 md:rounded-xl md:text-sm md:font-bold"
+        {/* Footer */}
+        <div className="space-y-3 px-5 py-4">
+          {autoCaptureOnFace ? (
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-800/50">
+              <div className="flex items-center gap-2.5">
+                <div
+                  aria-live="polite"
+                  className={clsx(
+                    'grid h-9 w-9 shrink-0 place-items-center rounded-full text-white transition',
+                    liveFaceStatus === 'passed'
+                      ? 'bg-emerald-500 shadow-sm shadow-emerald-500/30'
+                      : 'bg-emerald-600/90',
+                  )}
                 >
                   {status === 'starting'
-                    ? <Loader2 size={24} className="animate-spin md:h-[18px] md:w-[18px]" />
-                    : <Camera size={24} className="md:h-[18px] md:w-[18px]" />
+                    ? <Loader2 size={16} className="animate-spin" />
+                    : liveFaceStatus === 'passed' ? <CheckCircle2 size={16} /> : <ScanFace size={16} />
                   }
-                  <span className="hidden md:inline">Capture Selfie</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setShowTips((v) => !v)}
-                className="flex flex-col items-center gap-1 md:hidden"
-              >
-                <div className={clsx(
-                  'grid h-11 w-11 place-items-center rounded-full transition',
-                  showTips
-                    ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700',
-                )}>
-                  <Lightbulb size={18} />
                 </div>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">Tips</span>
-              </button>
+                <div>
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                    {liveFaceStatus === 'passed' ? 'បានផ្ទៀងផ្ទាត់មុខ' : 'រួចរាល់សម្រាប់ថតស្វ័យប្រវត្តិ'}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {liveFaceStatus === 'passed' ? 'កំពុងថតស្វ័យប្រវត្តិ…' : 'សូមធ្វើតាមការណែនាំក្នុងស៊ុម'}
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                ស្វ័យប្រវត្តិ
+              </span>
             </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => capture()}
+              disabled={!canCapture}
+              title="ថតរូប Selfie"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-bold text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-50"
+            >
+              {status === 'starting' ? <Loader2 size={18} className="animate-spin" /> : <Camera size={18} />}
+              ថតរូប Selfie
+            </button>
+          )}
 
-            {/* Tips: collapsible on mobile, always visible on desktop */}
-            <ul className={clsx(
-              'mt-4 space-y-2 rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-800/50',
-              showTips ? 'block' : 'hidden md:block',
-            )}>
-              <li className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                <Lightbulb size={12} className="text-emerald-500" />
-                Quick Tips
-              </li>
-              {TIPS.map((tip) => (
-                <li key={tip} className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                  {tip}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="mt-3 flex items-center justify-center gap-1.5 border-t border-slate-100 pt-3 text-xs font-medium text-emerald-600 dark:border-slate-800 dark:text-emerald-400">
-            <ShieldCheck size={15} />
-            Your photo is used only for verification
+          <div className="flex items-center justify-center gap-1.5 text-center text-xs font-medium text-emerald-600 dark:text-emerald-400">
+            <ShieldCheck size={14} className="shrink-0" />
+            រូបភាពរបស់អ្នកត្រូវបានប្រើសម្រាប់ការផ្ទៀងផ្ទាត់តែប៉ុណ្ណោះ
           </div>
         </div>
       </div>

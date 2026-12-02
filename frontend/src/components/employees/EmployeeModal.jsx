@@ -18,6 +18,8 @@ import {
   Navigation,
   Pencil,
   Phone,
+  RotateCcw,
+  ScanFace,
   ShieldCheck,
   Trash2,
   UserCheck,
@@ -27,9 +29,10 @@ import {
   X,
 } from 'lucide-react'
 import clsx from 'clsx'
-import { api } from '../../services/api'
+import { api, faceService } from '../../services/api'
 import { ErrorText, Toggle } from '../shared/UI'
 import { apiError, initials } from '../../utils/format'
+import FaceRegistrationModal from '../face/FaceRegistrationModal'
 
 export default function EmployeeModal({ employee, onClose, onSaved }) {
   const isEdit = Boolean(employee)
@@ -68,6 +71,9 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
   const [error, setError] = useState('')
   const [successMsg, setSuccessMsg] = useState('')
   const [saving, setSaving] = useState(false)
+  const [faceStatus, setFaceStatus] = useState(employee?.face_template_status || 'not_registered')
+  const [faceModalOpen, setFaceModalOpen] = useState(false)
+  const [resettingFace, setResettingFace] = useState(false)
   const saveModeRef = useRef('close')
 
   useEffect(() => {
@@ -633,12 +639,69 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
                 />
                 <EmployeeRuleToggle
                   icon={Camera}
-                  title="Live Selfie Verification"
-                  description="Require live face detection selfie photo."
+                  title="Face Verification"
+                  description="Require live face liveness & template match on check-in/out."
                   checked={access.faceVerification}
                   onChange={() => setAccess((current) => ({ ...current, faceVerification: !current.faceVerification }))}
                 />
               </div>
+
+              {isEdit && employee?.id && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 dark:border-slate-700/80 dark:bg-slate-800/40">
+                  <div className="flex items-center gap-2.5">
+                    <div className={clsx(
+                      'grid h-8 w-8 place-items-center rounded-lg',
+                      faceStatus === 'registered'
+                        ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400'
+                        : 'bg-slate-200/80 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+                    )}>
+                      <ScanFace size={16} />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                        Face Template:{' '}
+                        <span className={faceStatus === 'registered' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}>
+                          {faceStatus === 'registered' ? 'Registered' : faceStatus === 'update_required' ? 'Update Required' : 'Not Registered'}
+                        </span>
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Used to match employee identity during check-in &amp; check-out
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {faceStatus === 'registered' && (
+                      <button
+                        type="button"
+                        disabled={resettingFace}
+                        onClick={async () => {
+                          setResettingFace(true)
+                          try {
+                            await faceService.reset(employee.id)
+                            setFaceStatus('not_registered')
+                          } catch (err) {
+                            setError(apiError(err))
+                          } finally {
+                            setResettingFace(false)
+                          }
+                        }}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 text-[11px] font-bold text-rose-600 transition hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900/50 dark:bg-slate-900 dark:text-rose-400"
+                      >
+                        <RotateCcw size={12} />
+                        {resettingFace ? 'Resetting…' : 'Reset'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setFaceModalOpen(true)}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-[11px] font-bold text-white transition hover:bg-emerald-700"
+                    >
+                      <ScanFace size={13} />
+                      {faceStatus === 'registered' ? 'Update Face' : 'Register Face'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </EmployeeModalSection>
 
             {error && <ErrorText text={error} />}
@@ -684,6 +747,18 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
           </div>
         </div>
       </form>
+
+      {isEdit && employee?.id && (
+        <FaceRegistrationModal
+          open={faceModalOpen}
+          employeeId={employee.id}
+          onClose={() => setFaceModalOpen(false)}
+          onSaved={(saved) => {
+            setFaceStatus(saved?.status || 'registered')
+            setFaceModalOpen(false)
+          }}
+        />
+      )}
 
       {error && (
         <div

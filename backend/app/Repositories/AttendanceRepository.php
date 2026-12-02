@@ -59,7 +59,12 @@ class AttendanceRepository
     private function baseQuery(array $filters)
     {
         return Attendance::query()
-            ->with(['employee.department', 'employee.position', 'branch'])
+            ->with([
+                'employee:id,employee_code,first_name,last_name,department_id,position_id,branch_id,photo_path,employment_type,status,hire_date',
+                'employee.department:id,name',
+                'employee.position:id,name',
+                'branch:id,name',
+            ])
             ->when($filters['date'] ?? null, fn ($query, $date) => $query->whereDate('attendance_date', $date))
             ->when($filters['from'] ?? null, fn ($query, $from) => $query->whereDate('attendance_date', '>=', $from))
             ->when($filters['to'] ?? null, fn ($query, $to) => $query->whereDate('attendance_date', '<=', $to))

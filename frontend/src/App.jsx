@@ -199,7 +199,7 @@ const translations = {
     'Employee Monthly Report': 'របាយការណ៍បុគ្គលិកប្រចាំខែ',
     'Employee Panel': 'ផ្ទាំងបុគ្គលិក',
     'Certificate Templates': 'គំរូវិញ្ញាបនបត្រ',
-    'Certificates & Recognition': 'វិញ្ញាបនបត្រ និងការទទួលស្គាល់',
+    'Certificates': 'វិញ្ញាបនបត្រ',
     'Issued Certificates': 'វិញ្ញាបនបត្រដែលបានចេញ',
     'Create Certificate': 'បង្កើតវិញ្ញាបនបត្រ',
     'My Certificates': 'វិញ្ញាបនបត្ររបស់ខ្ញុំ',
@@ -1284,7 +1284,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
       items.push({ label: sub.label, target: sub.target, section: 'Reports', icon: FileText })
     })
     filteredCertificateSubItems.forEach((sub) => {
-      items.push({ label: sub.label, target: sub.target, section: 'Certificates & Recognition', icon: Award })
+      items.push({ label: sub.label, target: sub.target, section: 'Certificates', icon: Award })
     })
     filteredAttendanceSubItems.forEach((sub) => {
       items.push({ label: sub.label, target: sub.target, section: 'Attendance', icon: Clock })
@@ -1691,7 +1691,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
               />
             ) : filteredCertificateSubItems.length > 1 ? (
               <SidebarAccordion
-                label={translate(language, 'Certificates & Recognition')}
+                label={translate(language, 'Certificates')}
                 icon={Award}
                 isOpen={isCertificatesExpanded}
                 isActiveGroup={isCertificatesGroupActive}
@@ -2321,10 +2321,11 @@ function AppShell({ isLoaded, initialBranding = {} }) {
             {pages[active]}
             <footer className="flex flex-col items-center justify-between gap-1 border-t border-slate-200/70 pt-4 text-center text-xs text-slate-400 dark:border-slate-800/80 dark:text-slate-500 sm:flex-row sm:text-left">
               <span>
-                © {new Date().getFullYear()} NEXORA Digital Technology. {language === 'km' ? 'រក្សាសិទ្ធិគ្រប់យ៉ាង។' : 'All rights reserved.'}
+                {import.meta.env.VITE_FOOTER_COMPANY && `© ${import.meta.env.VITE_FOOTER_COMPANY}. `}
+                {language === 'km' ? 'រក្សាសិទ្ធិគ្រប់យ៉ាង។' : 'All rights reserved.'}
               </span>
               <span className="font-medium text-slate-500 dark:text-slate-400">
-                {language === 'km' ? 'កំណែ 1.0.0' : 'Version 1.0.0'}
+                {language === 'km' ? `កំណែ ${import.meta.env.VITE_APP_VERSION || '1.0.0'}` : `Version ${import.meta.env.VITE_APP_VERSION || '1.0.0'}`}
               </span>
             </footer>
           </section>

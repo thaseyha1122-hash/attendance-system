@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AttendanceReportController;
 use App\Http\Controllers\Api\AttendanceRuleController;
 use App\Http\Controllers\Api\WorkScheduleController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\FaceVerificationController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\CustomerVisitController;
@@ -33,9 +34,9 @@ use App\Http\Controllers\Api\TelegramWebhookController;
 use App\Http\Controllers\Api\UserActivityController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/auth/login', [AuthController::class, 'login']);
-Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
-Route::post('/auth/reset-password', [AuthController::class, 'resetPassword']);
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
+Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
 Route::get('/settings/branding', [SettingsController::class, 'branding']);
 Route::get('/certificates/verify/{token}', [CertificateController::class, 'verify']);
 Route::post('/telegram/webhook', TelegramWebhookController::class);
@@ -49,6 +50,12 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('permission:profile.update_own,profile.update_all');
     Route::post('/profile/telegram-connect', [ProfileController::class, 'telegramConnect']);
     Route::get('/profile/telegram-connect-status', [ProfileController::class, 'telegramConnectStatus']);
+
+    // Face Verification
+    Route::get('/face/profile', [FaceVerificationController::class, 'profile']);
+    Route::post('/face/register', [FaceVerificationController::class, 'register'])->middleware('throttle:10,1');
+    Route::post('/face/verify', [FaceVerificationController::class, 'verify'])->middleware('throttle:20,1');
+    Route::delete('/face/profile', [FaceVerificationController::class, 'destroy']);
 
     Route::get('/dashboard', DashboardController::class)
         ->middleware('permission:dashboard.admin,dashboard.employee');

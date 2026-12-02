@@ -52,7 +52,7 @@ const kh = {
   'Employee Panel': 'ផ្ទាំងបុគ្គលិក',
   'Employee Performance': 'ការអនុវត្តការងារបុគ្គលិក',
   'Certificate Templates': 'គំរូវិញ្ញាបនបត្រ',
-  'Certificates & Recognition': 'វិញ្ញាបនបត្រ និងការទទួលស្គាល់',
+  'Certificates': 'វិញ្ញាបនបត្រ',
   'Issued Certificates': 'វិញ្ញាបនបត្រដែលបានចេញ',
   'Create Certificate': 'បង្កើតវិញ្ញាបនបត្រ',
   'My Certificates': 'វិញ្ញាបនបត្ររបស់ខ្ញុំ',

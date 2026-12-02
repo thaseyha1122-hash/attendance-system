@@ -359,16 +359,12 @@ function FieldAndSelfieSection({ rules, set }) {
           />
         </div>
 
-        <div className="mt-3 flex items-center gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-slate-950/60">
-          <Fingerprint size={18} className="shrink-0 text-slate-400" />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Face Verification</p>
-            <p className="text-xs text-slate-400">AI face matching — requires cloud integration.</p>
-          </div>
-          <span className="shrink-0 rounded-full bg-slate-200/80 px-2.5 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-            Coming Soon
-          </span>
-        </div>
+          <RToggle
+            label="Face Verification"
+            desc="Verify live face liveness and match registered employee face templates."
+            checked={Boolean(rules.face_verification)}
+            onChange={(v) => set('face_verification', v)}
+          />
       </div>
     </div>
   )

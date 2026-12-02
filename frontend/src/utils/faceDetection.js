@@ -1,4 +1,4 @@
-const HUMAN_MIN_FACE_SCORE = 0.72
+const HUMAN_MIN_FACE_SCORE = 0.62
 const HUMAN_MIN_BOX_RATIO = 0.08
 const FACE_DETECTION_TIMEOUT_MS = 12000
 
@@ -18,7 +18,6 @@ function supportsNativeFaceDetector() {
 }
 
 function buildHumanConfig(backend) {
-  const modelUrl = resolveModelUrl('blazeface.json')
   return {
     backend,
     cacheSensitivity: 0,
@@ -27,17 +26,31 @@ function buildHumanConfig(backend) {
       enabled: true,
       detector: {
         enabled: true,
-        modelPath: modelUrl,
-        rotation: true,
+        modelPath: resolveModelUrl('blazeface.json'),
+        rotation: false,
         maxDetected: 2,
         minConfidence: HUMAN_MIN_FACE_SCORE,
       },
-      mesh: { enabled: false },
-      iris: { enabled: false },
-      description: { enabled: false },
+      mesh: {
+        enabled: true,
+        modelPath: resolveModelUrl('facemesh.json'),
+      },
+      iris: {
+        enabled: false,
+      },
+      description: {
+        enabled: true,
+        modelPath: resolveModelUrl('faceres.json'),
+      },
       emotion: { enabled: false },
-      antispoof: { enabled: false },
-      liveness: { enabled: false },
+      antispoof: {
+        enabled: true,
+        modelPath: resolveModelUrl('antispoof.json'),
+      },
+      liveness: {
+        enabled: true,
+        modelPath: resolveModelUrl('liveness.json'),
+      },
     },
     body: { enabled: false },
     hand: { enabled: false },
@@ -84,6 +97,10 @@ async function getHumanDetector() {
   }
 
   return humanPromise
+}
+
+export function preloadFaceDetector() {
+  getHumanDetector().catch(() => {})
 }
 
 async function imageFileToBitmap(file) {
@@ -135,12 +152,19 @@ export async function detectFaceInLiveFrame(video) {
     const human = await withTimeout(getHumanDetector(), FACE_DETECTION_TIMEOUT_MS, 'Face detector did not load in time.')
     const result = await withTimeout(human.detect(video), FACE_DETECTION_TIMEOUT_MS, 'Face detection took too long.')
     const validFaces = validFacesFromResult(result, video)
+    const primary = validFaces.length === 1 ? validFaces[0] : null
+    const embedding = primary?.embedding && Array.isArray(primary.embedding)
+      ? Array.from(primary.embedding)
+      : (primary?.embedding?.length ? Array.from(primary.embedding) : null)
 
     return {
       detected: validFaces.length === 1,
       method: 'human',
       faces: validFaces,
-      metrics: validFaces.length === 1 ? faceMetrics(validFaces[0], video) : null,
+      metrics: primary ? faceMetrics(primary, video) : null,
+      embedding,
+      livenessScore: typeof primary?.live === 'number' ? primary.live : null,
+      antispoofScore: typeof primary?.real === 'number' ? primary.real : null,
       reason: validFaces.length > 1 ? 'multiple_faces' : validFaces.length === 0 ? 'no_face' : null,
     }
   } catch {

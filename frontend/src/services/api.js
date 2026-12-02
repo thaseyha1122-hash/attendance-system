@@ -181,6 +181,13 @@ export const permissionRequestService = {
   remove: (id) => api.delete(`/permission-requests/${id}`),
 }
 
+export const faceService = {
+  profile: (employeeId) => api.get('/face/profile', employeeId ? { params: { employee_id: employeeId } } : undefined).then((r) => r.data),
+  register: (payload) => api.post('/face/register', payload).then((r) => r.data),
+  verify: (payload) => api.post('/face/verify', payload).then((r) => r.data),
+  reset: (employeeId) => api.delete('/face/profile', employeeId ? { params: { employee_id: employeeId } } : undefined).then((r) => r.data),
+}
+
 export const employeeMonthlyReportService = {
   fetch: (params) =>
     api.get('/employee-monthly-report', { params }).then((r) => r.data),

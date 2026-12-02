@@ -6,15 +6,18 @@ use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\AttendanceLog;
 use App\Models\Employee;
+use App\Models\User;
 use App\Repositories\AttendanceRepository;
 use App\Services\AttendanceRuleService;
 use App\Services\AttendanceService;
+use App\Services\FaceVerificationService;
 use App\Services\UserActivityService;
 use App\Services\WorkScheduleService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class AttendanceController extends Controller
 {
@@ -22,6 +25,7 @@ class AttendanceController extends Controller
         private AttendanceRepository $attendance,
         private AttendanceService $service,
         private AttendanceRuleService $attendanceRules,
+        private FaceVerificationService $faces,
     ) {}
 
     public function index(Request $request)
@@ -163,6 +167,7 @@ class AttendanceController extends Controller
         $user = $request->user()->loadMissing('employee');
         $type = $request->input('type') ?: $this->attendanceRules->attendanceTypeFor($user->employee);
 
+        $photoRules = $this->attendanceRules->photoValidationRules($user, $type);
         $data = $request->validate(array_merge([
             'type' => ['required', 'in:office,outdoor'],
             'accuracy' => ['nullable', 'numeric'],
@@ -171,7 +176,11 @@ class AttendanceController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
             'address' => ['nullable', 'string', 'max:2000'],
             'offline_sync_uuid' => ['nullable', 'uuid'],
-        ], $this->attendanceRules->locationValidationRules($user, $type), $this->attendanceRules->photoValidationRules($user, $type)));
+            'face_verification_token' => ['nullable', 'string', 'max:128'],
+        ], $this->attendanceRules->locationValidationRules($user, $type), $photoRules));
+
+        $photoRequired = in_array('required', (array) ($photoRules['photo'] ?? []), true);
+        $this->enforceFaceVerification($user, $data, $type, 'check_in', $photoRequired);
 
         $data['photo'] = $request->file('photo');
 
@@ -197,12 +206,17 @@ class AttendanceController extends Controller
         $attendance = $this->attendance->todayForEmployee($user->employee_id);
         $type = $attendance?->type ?? $this->attendanceRules->attendanceTypeFor($user->employee);
 
+        $photoRules = $this->attendanceRules->photoValidationRules($user, $type);
         $data = $request->validate(array_merge([
             'accuracy' => ['nullable', 'numeric'],
             'speed' => ['nullable', 'numeric'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'address' => ['nullable', 'string', 'max:2000'],
-        ], $this->attendanceRules->locationValidationRules($user, $type), $this->attendanceRules->photoValidationRules($user, $type)));
+            'face_verification_token' => ['nullable', 'string', 'max:128'],
+        ], $this->attendanceRules->locationValidationRules($user, $type), $photoRules));
+
+        $photoRequired = in_array('required', (array) ($photoRules['photo'] ?? []), true);
+        $this->enforceFaceVerification($user, $data, $type, 'check_out', $photoRequired);
 
         $data['photo'] = $request->file('photo');
 
@@ -220,6 +234,29 @@ class AttendanceController extends Controller
         );
 
         return $result;
+    }
+
+    private function enforceFaceVerification(User $user, array $data, string $type, string $action, bool $photoRequired): void
+    {
+        if (! $user->employee) {
+            return;
+        }
+
+        $requirements = $this->attendanceRules->requirementsFor($user, $type);
+        $mustVerifyFace = (bool) ($requirements['require_face_verification'] ?? false);
+        $hasToken = ! empty($data['face_verification_token']);
+
+        if (! $mustVerifyFace && ! ($user->employee->face_template_status === 'registered' && $photoRequired) && ! $hasToken) {
+            return;
+        }
+
+        if ($user->employee->face_template_status !== 'registered') {
+            throw ValidationException::withMessages([
+                'face_verification_token' => 'Face verification is required before check-in/check-out. Please register your face first.',
+            ]);
+        }
+
+        $this->faces->consumeToken($user->employee, (string) ($data['face_verification_token'] ?? ''), $action);
     }
 
     public function edit(Request $request, Attendance $attendance)

@@ -15,6 +15,14 @@ class TelegramWebhookController extends Controller
 {
     public function __invoke(Request $request, TelegramNotificationService $telegram)
     {
+        $expectedSecret = (string) config('services.telegram.webhook_secret', '');
+        if ($expectedSecret !== '') {
+            $providedSecret = (string) $request->header('X-Telegram-Bot-Api-Secret-Token', '');
+            if ($providedSecret === '' || ! hash_equals($expectedSecret, $providedSecret)) {
+                return response()->json(['message' => 'Unauthorized webhook request.'], 403);
+            }
+        }
+
         $callback = $request->input('callback_query');
         if (! $callback) {
             $this->handleMessage($request, $telegram);

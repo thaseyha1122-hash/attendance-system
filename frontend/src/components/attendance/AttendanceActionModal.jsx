@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, CheckCircle2, Clock, Loader2, LogOut, MapPin, Navigation, RefreshCw, ShieldCheck, X, XCircle } from 'lucide-react'
+import { Camera, CheckCircle2, Clock, Loader2, LogOut, MapPin, Navigation, RefreshCw, ScanFace, ShieldCheck, X, XCircle } from 'lucide-react'
 import clsx from 'clsx'
-import { attendanceService } from '../../services/api'
+import { attendanceService, faceService } from '../../services/api'
 import { reverseGeocode } from '../../utils/geocode'
 import { coordsFromPosition, geolocationErrorMessage, isGeolocationSupported, isSecureGeolocationContext, requestCurrentPosition } from '../../utils/geolocation'
 import { DEFAULT_ATTENDANCE_REQUIREMENTS, mergeRequirements } from '../../utils/attendanceRequirements'
 import { detectFaceInPhoto } from '../../utils/faceDetection'
 import { compressImageForUpload } from '../../utils/imageCapture'
 import { detectPhonePhotoSpoof } from '../../utils/selfieSpoofDetection'
+import FaceRegistrationModal from '../face/FaceRegistrationModal'
 import CameraCaptureModal from '../shared/CameraCaptureModal'
 import NoticeAlertCard from '../shared/NoticeAlertCard'
 
@@ -22,6 +23,10 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
   const [selfieFile, setSelfieFile] = useState(null)
   const [selfiePreview, setSelfiePreview] = useState('')
   const [faceStatus, setFaceStatus] = useState('idle')
+  const [faceError, setFaceError] = useState('')
+  const [faceVerificationToken, setFaceVerificationToken] = useState('')
+  const [faceRegisteredOverride, setFaceRegisteredOverride] = useState(false)
+  const [faceRegisterOpen, setFaceRegisterOpen] = useState(false)
   const [cameraOpen, setCameraOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -31,8 +36,11 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
   const attendanceType = requirements.attendance_type || DEFAULT_ATTENDANCE_REQUIREMENTS.attendance_type
   const requireGps = requirements.require_gps
   const requirePhoto = requirements.require_photo
+  const requireFaceVerification = Boolean(requirements.require_face_verification)
+  const faceRegistered = faceRegisteredOverride || Boolean(requirements.face_registered) || user?.employee?.face_template_status === 'registered'
+  const needsFaceRegistration = requireFaceVerification && !faceRegistered
   const gpsOk = !requireGps || gpsStatus === 'granted'
-  const photoOk = !requirePhoto || (Boolean(selfieFile) && faceStatus === 'verified')
+  const photoOk = !requirePhoto || (!needsFaceRegistration && Boolean(selfieFile) && faceStatus === 'verified' && (!requireFaceVerification || Boolean(faceVerificationToken)))
   const canSubmit = gpsOk && photoOk && !submitting && !notice && !requirementsLoading
 
   useEffect(() => {
@@ -119,12 +127,13 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
       })
   }
 
-  const handleSelfie = async (file, shouldUnmirror = true) => {
+  const handleSelfie = async (file, shouldUnmirror = true, telemetry = null) => {
     if (selfiePreview?.startsWith('blob:')) URL.revokeObjectURL(selfiePreview)
     if (!file) {
       setSelfieFile(null)
       setSelfiePreview('')
       setFaceStatus('idle')
+      setFaceVerificationToken('')
       return
     }
 
@@ -137,41 +146,87 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
     })
     setCameraOpen(false)
     setFaceStatus('checking')
+    setFaceError('')
+    setFaceVerificationToken('')
 
     const spoofResult = await detectPhonePhotoSpoof(nextFile)
     if (spoofResult.suspicious) {
       setSelfieFile(null)
       setSelfiePreview('')
       setFaceStatus('failed')
+      setFaceError('Phone photo detected — tap to retake live selfie')
       openNotice('warning', 'Phone photo detected', 'Please take a real live selfie. Do not capture a face from another phone or screen.')
       return
     }
 
-    let result
-    try {
-      result = await detectFaceInPhoto(nextFile)
-    } catch {
-      setSelfieFile(null)
-      setSelfiePreview('')
-      setFaceStatus('failed')
-      openNotice('warning', 'Cannot verify selfie', 'Face detection failed unexpectedly. Please retake your selfie.')
-      return
+    if (!telemetry?.embedding) {
+      let result
+      try {
+        result = await detectFaceInPhoto(nextFile)
+      } catch {
+        setSelfieFile(null)
+        setSelfiePreview('')
+        setFaceStatus('failed')
+        setFaceError('Cannot verify selfie — tap to try again')
+        openNotice('warning', 'Cannot verify selfie', 'Face detection failed unexpectedly. Please retake your selfie.')
+        return
+      }
+
+      if (!result.detected) {
+        setSelfieFile(null)
+        setSelfiePreview('')
+        setFaceStatus('failed')
+        if (result.method === 'unavailable') {
+          setFaceError('Face verification unavailable on this device')
+          openNotice('error', 'Face verification unavailable', 'Your device does not support face detection. Selfie cannot be accepted on this device.')
+        } else {
+          setFaceError('Face not detected — tap to try again')
+          openNotice('warning', 'Face not detected', 'Please take a clear selfie with your face centered in the camera.')
+        }
+        return
+      }
     }
 
-    if (!result.detected) {
-      setSelfieFile(null)
-      setSelfiePreview('')
-      setFaceStatus('failed')
-      if (result.method === 'unavailable') {
-        openNotice('error', 'Face verification unavailable', 'Your device does not support face detection. Selfie cannot be accepted on this device.')
-      } else {
-        openNotice('warning', 'Face not detected', 'Please take a clear selfie with your face centered in the camera.')
+    if (faceRegistered) {
+      if (!telemetry?.embedding) {
+        setSelfieFile(null)
+        setSelfiePreview('')
+        setFaceStatus('failed')
+        setFaceError('Face template missing — tap to retake')
+        openNotice('warning', 'Face template missing', 'Please retake your selfie using the live camera.')
+        return
       }
-      return
+      try {
+        const verified = await faceService.verify({
+          action: isCheckIn ? 'check_in' : 'check_out',
+          embedding: telemetry.embedding,
+          liveness_score: telemetry.livenessScore ?? 0.5,
+          antispoof_score: telemetry.antispoofScore ?? 0.5,
+        })
+        setFaceVerificationToken(verified.verification_token || '')
+      } catch (ex) {
+        setSelfieFile(null)
+        setSelfiePreview('')
+        setFaceStatus('failed')
+        const errs = ex.response?.data?.errors
+        const msg = errs ? Object.values(errs).flat()[0] : ex.response?.data?.message
+        const isMismatch = Boolean(errs?.face) || !msg || /does not match/i.test(msg)
+        const finalMsg = isMismatch
+          ? 'មុខរបស់អ្នកមិនត្រូវគ្នានឹងទិន្នន័យដែលបានចុះឈ្មោះទេ។ សូមព្យាយាមថតម្តងទៀត។'
+          : msg
+        setFaceError(
+          isMismatch
+            ? 'មុខមិនត្រូវគ្នា — ចុចដើម្បីព្យាយាមម្តងទៀត'
+            : `${finalMsg} Tap to try again.`,
+        )
+        openNotice('error', isMismatch ? 'មុខមិនត្រូវគ្នា' : 'Face verification failed', finalMsg)
+        return
+      }
     }
 
     setSelfieFile(nextFile)
-    setSelfiePreview('')
+    setSelfiePreview(URL.createObjectURL(nextFile))
+    setFaceError('')
     setFaceStatus('verified')
   }
 
@@ -203,6 +258,10 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
       openNotice('warning', 'Location required', 'Location is required before submitting.')
       return
     }
+    if (needsFaceRegistration) {
+      openNotice('warning', 'Face registration required', 'Please register your face first before checking in or out.')
+      return
+    }
     if (requirePhoto && !selfieFile) {
       openNotice('warning', 'Selfie required', 'Take a selfie photo before submitting.')
       return
@@ -225,6 +284,7 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
     }
 
     if (selfieFile) fd.append('photo', selfieFile)
+    if (faceVerificationToken) fd.append('face_verification_token', faceVerificationToken)
 
     if (isCheckIn) {
       fd.append('type', attendanceType)
@@ -293,20 +353,19 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
         <div className="max-h-[70vh] space-y-4 overflow-y-auto p-5">
           {requireGps && (
             <>
-              <PermissionCard
-                icon={MapPin}
-                label="Current Location"
-                status={gpsStatus}
-                desc={
-                  gpsStatus === 'granted' && addressLoading ? 'Getting address...'
-                    : gpsStatus === 'granted' && address ? 'Address ready'
-                      : gpsStatus === 'granted' ? 'Location captured'
-                        : gpsStatus === 'denied' ? 'Tap to try again'
-                          : gpsStatus === 'requesting' ? 'Allow location when asked...'
-                            : 'Starting current location...'
-                }
-                onTap={gpsStatus !== 'granted' && gpsStatus !== 'requesting' ? () => requestGps({ manual: true }) : undefined}
-              />
+              {!coords && (
+                <PermissionCard
+                  icon={MapPin}
+                  label="Current Location"
+                  status={gpsStatus}
+                  desc={
+                    gpsStatus === 'denied' ? 'Tap to try again'
+                      : gpsStatus === 'requesting' ? 'Allow location when asked...'
+                        : 'Starting current location...'
+                  }
+                  onTap={gpsStatus !== 'requesting' ? () => requestGps({ manual: true }) : undefined}
+                />
+              )}
 
               {gpsStatus === 'denied' && <LocationHelpCard error={error} onRetry={() => requestGps({ manual: true })} />}
 
@@ -329,41 +388,62 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
           )}
 
           {requirePhoto && (
-            <div className="space-y-3">
-              <PermissionCard
-                icon={Camera}
-                label="Selfie Verification"
-                status={faceStatus === 'checking' ? 'requesting' : selfieFile && faceStatus === 'verified' ? 'granted' : faceStatus === 'failed' ? 'denied' : 'idle'}
-                desc={faceStatus === 'checking' ? 'Detecting face...'
-                  : selfieFile && faceStatus === 'verified' ? 'Human verified'
-                    : faceStatus === 'failed' ? 'Face not detected'
-                      : 'Tap to take a selfie'}
-                onTap={() => setCameraOpen(true)}
-              />
-              {selfieFile && faceStatus === 'verified' && (
-                <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-3 shadow-sm dark:border-emerald-800/50 dark:bg-emerald-950/20">
-                  <div className="flex items-center gap-3">
-                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-emerald-500 text-white shadow-sm shadow-emerald-500/30">
-                      <ShieldCheck size={19} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300">Human verified</p>
-                    </div>
+            needsFaceRegistration ? (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm dark:border-amber-800/60 dark:bg-amber-950/25">
+                <div className="flex items-start gap-3">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+                    <ScanFace size={20} />
                   </div>
-
-                  <div className="mt-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-amber-900 dark:text-amber-200">Face Registration Required</p>
+                    <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300/90">
+                      Face verification is required for your account. Register your face first, then take a selfie to submit.
+                    </p>
                     <button
                       type="button"
-                      onClick={() => setCameraOpen(true)}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-white py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-800/60 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+                      onClick={() => setFaceRegisterOpen(true)}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-amber-700"
                     >
-                      <Camera size={13} />
-                      Retake
+                      <ScanFace size={14} />
+                      Register Face Now
                     </button>
                   </div>
                 </div>
-              )}
-            </div>
+              </div>
+            ) : selfieFile && faceStatus === 'verified' ? (
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/90 p-3 shadow-sm dark:border-emerald-800/60 dark:bg-emerald-950/25">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-emerald-500 text-white shadow-sm shadow-emerald-500/30">
+                    <ShieldCheck size={20} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-emerald-900 dark:text-emerald-200">Face Verified</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCameraOpen(true)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-50 dark:border-emerald-800/70 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+                >
+                  <Camera size={14} />
+                  Retake
+                </button>
+              </div>
+            ) : (
+              <PermissionCard
+                icon={Camera}
+                label="Selfie Verification"
+                status={faceStatus === 'checking' ? 'requesting' : faceStatus === 'failed' ? 'denied' : 'idle'}
+                desc={
+                  faceStatus === 'checking'
+                    ? 'Verifying face...'
+                    : faceStatus === 'failed'
+                      ? (faceError || 'Face verification failed — tap to try again')
+                      : 'Tap to take a selfie'
+                }
+                onTap={() => setCameraOpen(true)}
+              />
+            )
           )}
 
           <div className="flex flex-col items-center justify-center gap-3">
@@ -401,9 +481,17 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
           facingMode="user"
           autoCaptureOnFace
           onClose={() => setCameraOpen(false)}
-          onCapture={(file) => handleSelfie(file, false)}
+          onCapture={(file, telemetry) => handleSelfie(file, false, telemetry)}
         />
       )}
+      <FaceRegistrationModal
+        open={faceRegisterOpen}
+        onClose={() => setFaceRegisterOpen(false)}
+        onSaved={() => {
+          setFaceRegisteredOverride(true)
+          setFaceRegisterOpen(false)
+        }}
+      />
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
+  BadgeCheck,
   BriefcaseBusiness,
   Building2,
   Camera,
@@ -17,6 +18,7 @@ import {
   Phone,
   Plus,
   RotateCcw,
+  ScanFace,
   Search,
   ShieldCheck,
   Trash2,
@@ -511,6 +513,7 @@ export default function EmployeesPage({ appData, refresh, setModal, setEditingEm
                     <th className="px-3.5 py-3">Department</th>
                     <th className="px-3.5 py-3">Branch</th>
                     <th className="px-3.5 py-3">Attendance Type</th>
+                    <th className="px-3.5 py-3">Face Verify</th>
                     <th className="px-3.5 py-3">Status</th>
                     <th className="px-3.5 py-3 text-right">Actions</th>
                   </tr>
@@ -592,7 +595,7 @@ export default function EmployeesPage({ appData, refresh, setModal, setEditingEm
                           {roleName ? (
                             <span
                               className={clsx(
-                                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ring-1',
+                                'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ring-1',
                                 isProtected
                                   ? 'bg-violet-50 text-violet-700 ring-violet-500/20 dark:bg-violet-950/50 dark:text-violet-300'
                                   : 'bg-emerald-50 text-emerald-700 ring-emerald-500/20 dark:bg-emerald-950/50 dark:text-emerald-300',
@@ -618,7 +621,7 @@ export default function EmployeesPage({ appData, refresh, setModal, setEditingEm
 
                         {/* Branch */}
                         <td className="px-3.5 py-3">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-slate-700 dark:text-slate-300">
                             <MapPin size={12} className="shrink-0 text-slate-400" />
                             {employee.branch?.name || '—'}
                           </span>
@@ -627,14 +630,29 @@ export default function EmployeesPage({ appData, refresh, setModal, setEditingEm
                         {/* Attendance Type */}
                         <td className="px-3.5 py-3">
                           {isOutdoor ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-700 ring-1 ring-orange-500/20 dark:bg-orange-950/50 dark:text-orange-300">
-                              <Navigation size={11} />
+                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-700 ring-1 ring-orange-500/20 dark:bg-orange-950/50 dark:text-orange-300">
+                              <Navigation size={11} className="shrink-0" />
                               Outdoor Sales
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700 ring-1 ring-sky-500/20 dark:bg-sky-950/50 dark:text-sky-300">
-                              <Building2 size={11} />
+                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700 ring-1 ring-sky-500/20 dark:bg-sky-950/50 dark:text-sky-300">
+                              <Building2 size={11} className="shrink-0" />
                               Office Staff
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Face Verify */}
+                        <td className="px-3.5 py-3">
+                          {employee.face_template_status === 'registered' ? (
+                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-600 ring-1 ring-blue-500/20 dark:bg-blue-950/50 dark:text-blue-400">
+                              <BadgeCheck size={12} className="shrink-0" />
+                              Verified
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-700">
+                              <ScanFace size={12} className="shrink-0" />
+                              Not Verified
                             </span>
                           )}
                         </td>

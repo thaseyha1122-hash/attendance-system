@@ -45,6 +45,6 @@ Thumbs.db
 # Composer binary (already tracked, skip re-adding)
 composer.exe
 
-# task/
-# deploy/
+task/
+deploy/
 /database/

@@ -23,7 +23,7 @@ class AttendanceRuleService
     }
 
     /**
-     * @return array{attendance_type: string, require_gps: bool, require_photo: bool, save_selfie: bool}
+     * @return array{attendance_type: string, require_gps: bool, require_photo: bool, require_face_verification: bool, face_registered: bool, save_selfie: bool}
      */
     public function requirementsFor(User $user, ?string $attendanceType = null): array
     {
@@ -34,9 +34,11 @@ class AttendanceRuleService
         $rules = $this->rules();
         $attendanceType ??= $this->attendanceTypeFor($employee);
 
-        $requirePhoto = config('attendance.face_verification_enabled', false)
+        $requireFaceVerification = config('attendance.face_verification_enabled', false)
             || (bool) ($employee?->require_face_verification)
-            || $rules->require_selfie;
+            || (bool) $rules->face_verification;
+
+        $requirePhoto = $requireFaceVerification || $rules->require_selfie;
 
         $requireGps = config('attendance.require_gps_on_checkin', true)
             || (bool) ($employee?->require_gps)
@@ -46,6 +48,8 @@ class AttendanceRuleService
             'attendance_type' => $attendanceType,
             'require_gps' => $requireGps,
             'require_photo' => $requirePhoto,
+            'require_face_verification' => $requireFaceVerification,
+            'face_registered' => $employee?->face_template_status === 'registered',
             'save_selfie' => (bool) $rules->save_selfie,
         ];
     }

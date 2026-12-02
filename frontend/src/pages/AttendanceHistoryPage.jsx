@@ -52,6 +52,12 @@ function shiftMonthString(monthStr, delta) {
   return localMonthString(d)
 }
 
+function monthEndString(monthStr) {
+  const [y, m] = monthStr.split('-').map(Number)
+  const lastDay = new Date(y, m, 0).getDate()
+  return `${monthStr}-${String(lastDay).padStart(2, '0')}`
+}
+
 export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMode = 'all' }) {
   const currentMonth = useMemo(() => localMonthString(), [])
   const prevMonth = useMemo(() => shiftMonthString(currentMonth, -1), [currentMonth])
@@ -69,10 +75,11 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
   const [status, setStatus]               = useState('')
   const [type, setType]                   = useState('')
   const [page, setPage]                   = useState(1)
-  const [perPage, setPerPage]             = useState(100)
+  const [perPage, setPerPage]             = useState(25)
   const [editingAttendance, setEditing]   = useState(null)
   const [photoPreview, setPhotoPreview]   = useState(null)
   const [detailItem, setDetailItem]       = useState(null)
+  const loadAbortRef                      = useRef(null)
 
   const todayStr = localDateString()
   const yesterdayStr = useMemo(() => {
@@ -87,6 +94,9 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
       : (period === 'custom' && fromDate && toDate && fromDate === toDate ? fromDate : '')
 
   const load = useCallback(async () => {
+    loadAbortRef.current?.abort()
+    const controller = new AbortController()
+    loadAbortRef.current = controller
     setLoading(true)
     try {
       const params = { per_page: period === 'latest' && !status ? 100 : 300 }
@@ -95,10 +105,10 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
         params.date = effectiveDate
       } else if (period === 'this') {
         params.from = `${currentMonth}-01`
-        params.to = `${currentMonth}-31`
+        params.to = monthEndString(currentMonth)
       } else if (period === 'last') {
         params.from = `${prevMonth}-01`
-        params.to = `${prevMonth}-31`
+        params.to = monthEndString(prevMonth)
       } else if (period === 'custom' && fromDate && toDate && toDate >= fromDate) {
         params.from = fromDate
         params.to = toDate
@@ -106,18 +116,20 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
       // Absence is derived from employees who have no attendance record.
       // Load every record for the target date before calculating that list.
       if (status && status !== 'absent') params.status = status
-      const res = await api.get('/attendance', { params })
+      const res = await api.get('/attendance', { params, signal: controller.signal })
       setRows(res.data.data || res.data || [])
       setPage(1)
-    } catch {
+    } catch (ex) {
+      if (ex?.name === 'CanceledError' || ex?.code === 'ERR_CANCELED') return
       setRows([])
     } finally {
-      setLoading(false)
+      if (loadAbortRef.current === controller) setLoading(false)
     }
   }, [singleDate, todayStr, status, period, currentMonth, prevMonth, fromDate, toDate])
 
   useEffect(() => {
     load()
+    return () => loadAbortRef.current?.abort()
   }, [load])
 
   useEffect(() => {
@@ -198,6 +210,13 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
     const approvedReqs = (appData?.requests || appData?.permissionRequests || []).filter(
       (r) => String(r.status || '').toLowerCase() === 'approved' && (r.type === 'Day Off' || r.type === 'Personal Leave'),
     )
+    const reqsByEmp = new Map()
+    for (const r of approvedReqs) {
+      const eid = Number(r.employee_id)
+      const list = reqsByEmp.get(eid)
+      if (list) list.push(r)
+      else reqsByEmp.set(eid, [r])
+    }
 
     const targetEmployees = employees
       .filter((emp) => (emp.status || 'active') === 'active')
@@ -214,8 +233,8 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
         if (hireDate && dateStr < hireDate) continue
         if (existingKeys.has(`${emp.id}:${dateStr}`)) continue
 
-        const matchedReq = approvedReqs.find((r) => {
-          if (Number(r.employee_id) !== Number(emp.id)) return false
+        const empReqs = reqsByEmp.get(Number(emp.id))
+        const matchedReq = empReqs?.find((r) => {
           const start = String(r.request_date || '').slice(0, 10)
           const end = String(r.request_date_end || start).slice(0, 10)
           return start && dateStr >= start && dateStr <= end
@@ -280,9 +299,9 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
         return true
       })
       .sort((a, b) => {
-        const ta = new Date(a.check_in_at || a.attendance_date || a.date || a.created_at || 0).getTime()
-        const tb = new Date(b.check_in_at || b.attendance_date || b.date || b.created_at || 0).getTime()
-        return tb - ta
+        const ta = a.check_in_at || a.attendance_date || a.date || a.created_at || ''
+        const tb = b.check_in_at || b.attendance_date || b.date || b.created_at || ''
+        return tb > ta ? 1 : tb < ta ? -1 : 0
       })
   }, [displayRows, employeeId, department, position, branch, type, status, viewMode, period, singleDate, currentMonth, prevMonth, fromDate, toDate])
 
@@ -542,7 +561,7 @@ export default function AttendanceHistoryPage({ user, appData, isLoaded, viewMod
                 return (
                   <div className="flex items-center gap-3">
                     <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-100 text-xs font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-                      {photo ? <img src={photo} alt={fullName} className="h-full w-full object-cover" /> : initials(fullName)}
+                      {photo ? <img src={photo} alt={fullName} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : initials(fullName)}
                     </div>
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-slate-900 dark:text-slate-100">{fullName || '–'}</p>
