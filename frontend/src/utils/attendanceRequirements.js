@@ -14,7 +14,7 @@ export function requirementsFromEmployee(employee) {
   return {
     attendance_type: attendanceType,
     require_gps: Boolean(employee?.require_gps) || true,
-    require_photo: Boolean(employee?.require_face_verification),
+    require_photo: Boolean(employee?.require_face_verification) || Boolean(employee?.require_selfie),
     require_face_verification: Boolean(employee?.require_face_verification),
     face_registered: employee?.face_template_status === 'registered',
     save_selfie: true,

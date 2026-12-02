@@ -18,6 +18,8 @@ import {
   ShieldCheck,
   Sparkles,
   Wifi,
+  WifiOff,
+  XCircle,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { api } from '../../services/api'
@@ -425,8 +427,8 @@ export default function TelegramNotificationSettings({ notify }) {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-extrabold tracking-tight text-slate-950 dark:text-white">Telegram Notifications</h2>
-              <StatusPill active={connected} label={connected ? 'Connected' : 'Disconnected'} />
-              <StatusPill active={Boolean(settings.enabled)} label={settings.enabled ? 'Enabled' : 'Disabled'} />
+              <StatusPill active={connected} variant={connected ? 'success' : 'error'} icon={connected ? Wifi : WifiOff} label={connected ? 'Connected' : 'Disconnected'} />
+              <StatusPill active={Boolean(settings.enabled)} variant={settings.enabled ? 'success' : 'muted'} label={settings.enabled ? 'Enabled' : 'Disabled'} />
             </div>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {settings.last_notification_sent_at
@@ -817,17 +819,34 @@ export default function TelegramNotificationSettings({ notify }) {
             </div>
           ) : (
             <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200/80 dark:divide-slate-800 dark:border-slate-800">
-              {logs.map((log) => (
-                <div key={log.id} className="bg-white p-4 transition hover:bg-slate-50/70 dark:bg-slate-900 dark:hover:bg-slate-800/40">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-bold text-slate-900 dark:text-slate-100">{log.message_type}</p>
-                    <StatusPill active={log.status === 'sent'} label={log.status} />
+              {logs.map((log) => {
+                const timestamp = log.sent_at || log.created_at
+                const pillVariant = log.status === 'sent' ? 'success' : log.status === 'failed' ? 'error' : 'muted'
+                return (
+                  <div key={log.id} className="bg-white p-4 transition hover:bg-slate-50/70 dark:bg-slate-900 dark:hover:bg-slate-800/40">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-xs font-bold text-slate-900 dark:text-slate-100">{log.message_type}</p>
+                        {timestamp && (
+                          <span className="text-[11px] text-slate-400">
+                            {new Date(timestamp).toLocaleString()}
+                          </span>
+                        )}
+                      </div>
+                      <StatusPill active={log.status === 'sent'} variant={pillVariant} label={log.status} />
+                    </div>
+                    <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                      {log.telegram_message}
+                    </p>
+                    {log.error_message && (
+                      <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
+                        <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                        <span>{log.error_message}</span>
+                      </div>
+                    )}
                   </div>
-                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                    {log.telegram_message}
-                  </p>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </SettingsSection>
@@ -917,13 +936,18 @@ function Field({ label, children, wide = false }) {
   )
 }
 
-function StatusPill({ active, label }) {
+function StatusPill({ active, label, variant, icon: CustomIcon }) {
+  const resolvedVariant = variant || (active ? 'success' : 'muted')
+  const styles = {
+    success: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+    error: 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
+    muted: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300',
+  }
+  const Icon = CustomIcon || (resolvedVariant === 'success' ? CheckCircle2 : resolvedVariant === 'error' ? XCircle : Clock)
+
   return (
-    <span className={clsx(
-      'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize',
-      active ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300',
-    )}>
-      {active ? <CheckCircle2 size={12} /> : <ShieldCheck size={12} />}
+    <span className={clsx('inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize', styles[resolvedVariant])}>
+      <Icon size={12} />
       {label}
     </span>
   )

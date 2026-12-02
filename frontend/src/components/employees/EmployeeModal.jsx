@@ -66,15 +66,45 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
   const [access, setAccess] = useState({
     gpsRestriction: Boolean(employee?.require_gps),
     faceVerification: Boolean(employee?.require_face_verification),
+    takeSelfie: Boolean(employee?.require_selfie),
     ipRestriction: employee?.require_ip_restriction !== false,
   })
+  const [globalRules, setGlobalRules] = useState(null)
+  const [accessTouched, setAccessTouched] = useState(false)
   const [error, setError] = useState('')
   const [successMsg, setSuccessMsg] = useState('')
   const [saving, setSaving] = useState(false)
   const [faceStatus, setFaceStatus] = useState(employee?.face_template_status || 'not_registered')
   const [faceModalOpen, setFaceModalOpen] = useState(false)
   const [resettingFace, setResettingFace] = useState(false)
+  useEffect(() => {
+    if (isEdit) return
+    let cancelled = false
+    api.get('/attendance-rules')
+      .then((res) => {
+        if (!cancelled && res.data) setGlobalRules(res.data)
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [isEdit])
+
+  useEffect(() => {
+    if (isEdit || !globalRules || accessTouched) return
+    const isOutdoor = form.employment_type === 'outdoor_sales'
+    setAccess((current) => ({
+      ...current,
+      gpsRestriction: Boolean(isOutdoor ? globalRules.require_gps : globalRules.gps_verification),
+      faceVerification: Boolean(isOutdoor ? globalRules.face_verification : globalRules.office_face_verification),
+      takeSelfie: Boolean(isOutdoor ? globalRules.require_selfie : globalRules.office_require_selfie),
+    }))
+  }, [isEdit, globalRules, accessTouched, form.employment_type])
+
   const saveModeRef = useRef('close')
+
+  const toggleAccess = (key) => {
+    setAccessTouched(true)
+    setAccess((current) => ({ ...current, [key]: !current[key] }))
+  }
 
   useEffect(() => {
     api.get('/employee-options')
@@ -210,6 +240,7 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
       body.append(key, typeof value === 'boolean' ? (value ? '1' : '0') : value),
     )
     body.append('require_face_verification', access.faceVerification ? '1' : '0')
+    body.append('require_selfie', access.takeSelfie ? '1' : '0')
     body.append('require_gps', access.gpsRestriction ? '1' : '0')
     body.append('require_ip_restriction', access.ipRestriction ? '1' : '0')
     if (photo) body.append('photo', photo)
@@ -241,10 +272,11 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
         setSuccessMsg('Employee created successfully! You can add another employee.')
         onSaved({ keepOpen: true })
       } else {
-        setSuccessMsg(isEdit ? 'Employee updated successfully!' : 'Employee created successfully!')
-        window.setTimeout(() => {
-          onSaved()
-        }, 900)
+        onSaved({
+          title: isEdit ? 'Employee Updated' : 'Employee Created',
+          message: isEdit ? 'Employee updated successfully!' : 'Employee created successfully!',
+          ok: true,
+        })
       }
     } catch (exception) {
       setError(apiError(exception))
@@ -622,27 +654,34 @@ export default function EmployeeModal({ employee, onClose, onSaved }) {
 
             {/* ── Section 4: Security & Attendance Verification Rules ── */}
             <EmployeeModalSection icon={ShieldCheck} title="Verification & Security Rules" tone="emerald">
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <EmployeeRuleToggle
                   icon={LocateFixed}
                   title="GPS Location Check"
                   description="Require live GPS location when checking in/out."
                   checked={access.gpsRestriction}
-                  onChange={() => setAccess((current) => ({ ...current, gpsRestriction: !current.gpsRestriction }))}
+                  onChange={() => toggleAccess('gpsRestriction')}
                 />
                 <EmployeeRuleToggle
                   icon={Wifi}
                   title="Office IP Restriction"
                   description="Require allowed office Wi-Fi / IP range."
                   checked={access.ipRestriction}
-                  onChange={() => setAccess((current) => ({ ...current, ipRestriction: !current.ipRestriction }))}
+                  onChange={() => toggleAccess('ipRestriction')}
                 />
                 <EmployeeRuleToggle
                   icon={Camera}
+                  title="Take Selfie"
+                  description="Require a selfie photo on check-in/out without face matching."
+                  checked={access.takeSelfie}
+                  onChange={() => toggleAccess('takeSelfie')}
+                />
+                <EmployeeRuleToggle
+                  icon={ScanFace}
                   title="Face Verification"
                   description="Require live face liveness & template match on check-in/out."
                   checked={access.faceVerification}
-                  onChange={() => setAccess((current) => ({ ...current, faceVerification: !current.faceVerification }))}
+                  onChange={() => toggleAccess('faceVerification')}
                 />
               </div>
 
@@ -912,32 +951,50 @@ function EmployeeRuleToggle({ icon: Icon, title, description, checked, onChange 
   return (
     <div
       onClick={onChange}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onChange()
+        }
+      }}
       className={clsx(
-        'flex cursor-pointer items-start justify-between gap-3 rounded-xl border p-3 transition',
+        'group flex cursor-pointer items-center justify-between gap-3.5 rounded-2xl border p-3.5 transition-all select-none',
         checked
-          ? 'border-emerald-500/40 bg-emerald-50/40 dark:border-emerald-500/30 dark:bg-emerald-950/20'
-          : 'border-slate-200/80 bg-slate-50/50 hover:bg-slate-100/60 dark:border-slate-800 dark:bg-slate-800/30',
+          ? 'border-emerald-500/40 bg-emerald-50/50 shadow-2xs ring-1 ring-emerald-500/15 dark:border-emerald-500/35 dark:bg-emerald-950/25'
+          : 'border-slate-200/85 bg-white hover:border-slate-300 hover:bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/50',
       )}
     >
-      <div className="flex min-w-0 items-start gap-2.5">
+      <div className="flex min-w-0 items-start gap-3">
         <div className={clsx(
-          'mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg',
+          'grid h-9 w-9 shrink-0 place-items-center rounded-xl transition-colors',
           checked
-            ? 'bg-emerald-500 text-white'
-            : 'bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+            ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20'
+            : 'bg-slate-100 text-slate-500 group-hover:bg-slate-200/70 dark:bg-slate-800 dark:text-slate-400',
         )}>
-          <Icon size={14} />
+          <Icon size={16} />
         </div>
         <div className="min-w-0">
-          <p className="text-xs font-bold text-slate-900 dark:text-slate-100">{title}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs font-bold text-slate-900 dark:text-slate-100">{title}</p>
+            <span className={clsx(
+              'rounded-full px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide',
+              checked
+                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
+                : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+            )}>
+              {checked ? 'ON' : 'OFF'}
+            </span>
+          </div>
           {description && (
-            <p className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
               {description}
             </p>
           )}
         </div>
       </div>
-      <div onClick={(e) => e.stopPropagation()}>
+      <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
         <Toggle checked={checked} onChange={onChange} />
       </div>
     </div>

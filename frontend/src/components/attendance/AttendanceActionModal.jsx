@@ -37,7 +37,11 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
   const requireGps = requirements.require_gps
   const requirePhoto = requirements.require_photo
   const requireFaceVerification = Boolean(requirements.require_face_verification)
-  const faceRegistered = faceRegisteredOverride || Boolean(requirements.face_registered) || user?.employee?.face_template_status === 'registered'
+  const faceRegistered = faceRegisteredOverride || (
+    requirementsLoading
+      ? user?.employee?.face_template_status === 'registered'
+      : Boolean(requirements.face_registered)
+  )
   const needsFaceRegistration = requireFaceVerification && !faceRegistered
   const gpsOk = !requireGps || gpsStatus === 'granted'
   const photoOk = !requirePhoto || (!needsFaceRegistration && Boolean(selfieFile) && faceStatus === 'verified' && (!requireFaceVerification || Boolean(faceVerificationToken)))
@@ -137,6 +141,45 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
       return
     }
 
+    setCameraOpen(false)
+    setFaceStatus('checking')
+    setFaceError('')
+    setError('')
+    setFaceVerificationToken('')
+
+    const verifyPromise = requireFaceVerification && faceRegistered && telemetry?.embedding
+      ? faceService.verify({
+        action: isCheckIn ? 'check_in' : 'check_out',
+        embedding: telemetry.embedding,
+        liveness_score: telemetry.livenessScore ?? 0.5,
+        antispoof_score: telemetry.antispoofScore ?? 0.5,
+      })
+      : null
+
+    if (verifyPromise) {
+      try {
+        const verified = await verifyPromise
+        setFaceVerificationToken(verified.verification_token || '')
+      } catch (ex) {
+        setSelfieFile(null)
+        setSelfiePreview('')
+        setFaceStatus('failed')
+        const errs = ex.response?.data?.errors
+        const msg = errs ? Object.values(errs).flat()[0] : ex.response?.data?.message
+        const isMismatch = Boolean(errs?.face) || !msg || /does not match/i.test(msg)
+        const finalMsg = isMismatch
+          ? 'មុខរបស់អ្នកមិនត្រូវគ្នានឹងទិន្នន័យដែលបានចុះឈ្មោះទេ។ សូមព្យាយាមថតម្តងទៀត។'
+          : msg
+        setFaceError(
+          isMismatch
+            ? 'មុខមិនត្រូវគ្នា — ចុចដើម្បីព្យាយាមម្តងទៀត'
+            : `${finalMsg} Tap to try again.`,
+        )
+        setError(finalMsg)
+        return
+      }
+    }
+
     const nextFile = await compressImageForUpload(file, {
       maxBytes: 800 * 1024,
       maxDimension: 720,
@@ -144,10 +187,6 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
       unmirror: shouldUnmirror,
       fileName: `selfie-${Date.now()}`,
     })
-    setCameraOpen(false)
-    setFaceStatus('checking')
-    setFaceError('')
-    setFaceVerificationToken('')
 
     const spoofResult = await detectPhonePhotoSpoof(nextFile)
     if (spoofResult.suspicious) {
@@ -187,41 +226,13 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
       }
     }
 
-    if (faceRegistered) {
-      if (!telemetry?.embedding) {
-        setSelfieFile(null)
-        setSelfiePreview('')
-        setFaceStatus('failed')
-        setFaceError('Face template missing — tap to retake')
-        openNotice('warning', 'Face template missing', 'Please retake your selfie using the live camera.')
-        return
-      }
-      try {
-        const verified = await faceService.verify({
-          action: isCheckIn ? 'check_in' : 'check_out',
-          embedding: telemetry.embedding,
-          liveness_score: telemetry.livenessScore ?? 0.5,
-          antispoof_score: telemetry.antispoofScore ?? 0.5,
-        })
-        setFaceVerificationToken(verified.verification_token || '')
-      } catch (ex) {
-        setSelfieFile(null)
-        setSelfiePreview('')
-        setFaceStatus('failed')
-        const errs = ex.response?.data?.errors
-        const msg = errs ? Object.values(errs).flat()[0] : ex.response?.data?.message
-        const isMismatch = Boolean(errs?.face) || !msg || /does not match/i.test(msg)
-        const finalMsg = isMismatch
-          ? 'មុខរបស់អ្នកមិនត្រូវគ្នានឹងទិន្នន័យដែលបានចុះឈ្មោះទេ។ សូមព្យាយាមថតម្តងទៀត។'
-          : msg
-        setFaceError(
-          isMismatch
-            ? 'មុខមិនត្រូវគ្នា — ចុចដើម្បីព្យាយាមម្តងទៀត'
-            : `${finalMsg} Tap to try again.`,
-        )
-        openNotice('error', isMismatch ? 'មុខមិនត្រូវគ្នា' : 'Face verification failed', finalMsg)
-        return
-      }
+    if (requireFaceVerification && faceRegistered && !telemetry?.embedding) {
+      setSelfieFile(null)
+      setSelfiePreview('')
+      setFaceStatus('failed')
+      setFaceError('Face template missing — tap to retake')
+      openNotice('warning', 'Face template missing', 'Please retake your selfie using the live camera.')
+      return
     }
 
     setSelfieFile(nextFile)
@@ -395,9 +406,9 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
                     <ScanFace size={20} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-amber-900 dark:text-amber-200">Face Registration Required</p>
+                    <p className="text-sm font-bold text-amber-900 dark:text-amber-200">តម្រូវឱ្យចុះឈ្មោះផ្ទៃមុខ</p>
                     <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300/90">
-                      Face verification is required for your account. Register your face first, then take a selfie to submit.
+                      គណនីរបស់អ្នកតម្រូវឱ្យផ្ទៀងផ្ទាត់ផ្ទៃមុខ។ សូមចុះឈ្មោះផ្ទៃមុខជាមុនសិន បន្ទាប់មកថតរូបសែលហ្វីដើម្បីបញ្ជូន។
                     </p>
                     <button
                       type="button"
@@ -405,7 +416,7 @@ export default function AttendanceActionModal({ action, user, onClose, onSaved }
                       className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-amber-700"
                     >
                       <ScanFace size={14} />
-                      Register Face Now
+                      ចុះឈ្មោះផ្ទៃមុខឥឡូវនេះ
                     </button>
                   </div>
                 </div>

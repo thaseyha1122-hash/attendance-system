@@ -1051,6 +1051,83 @@ class TelegramNotificationService
     }
 
     /**
+     * Send notification when a user attempts to unlock Payroll History.
+     */
+    public function notifyPayrollUnlockAttempt(User $user, Request $request, bool $success): void
+    {
+        try {
+            $ip = $request->ip() ?: 'Unknown IP';
+            $detected = DeviceDetectorService::detect($request);
+            $tz = config('app.timezone', 'Asia/Phnom_Penh');
+            $time = now()->setTimezone($tz)->format('d M Y, h:i:s A') . " ({$tz})";
+            $role = $user->role?->name ?? 'Standard User';
+            $employee = $user->relationLoaded('employee') ? $user->employee : $user->employee()->first();
+            $displayName = $employee ? trim("{$employee->first_name} {$employee->last_name}") : $user->name;
+
+            $escapedName = htmlspecialchars($displayName ?: 'User', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $escapedUsername = htmlspecialchars($user->name ?: ($user->email ?? 'N/A'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $escapedRole = htmlspecialchars($role, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $escapedIp = htmlspecialchars($ip, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $escapedDevice = htmlspecialchars($detected['device'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $escapedOs = htmlspecialchars($detected['os'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $escapedBrowser = htmlspecialchars($detected['browser'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+            $header = $success
+                ? "🔓 <b>Payroll History Unlocked</b>"
+                : "🚨 <b>Security Alert: Failed Payroll PIN Attempt</b>";
+            $statusLine = $success
+                ? "✅ <b>Status:</b> Unlocked"
+                : "❌ <b>Status:</b> Incorrect PIN";
+
+            $message = "{$header}\n\n"
+                . "👤 <b>Employee:</b> {$escapedName}\n"
+                . "🏷 <b>Username:</b> {$escapedUsername}\n"
+                . "🛡 <b>Role:</b> {$escapedRole}\n"
+                . "🌐 <b>IP Address:</b> <code>{$escapedIp}</code>\n"
+                . "📱 <b>Device:</b> {$escapedDevice}\n"
+                . "💻 <b>OS:</b> {$escapedOs}\n"
+                . "🌐 <b>Browser:</b> {$escapedBrowser}\n"
+                . "⏰ <b>Time:</b> {$time}\n"
+                . $statusLine;
+
+            $this->send($message, ['payroll_security', 'login_security']);
+        } catch (\Throwable $e) {
+            Log::warning('Telegram notifyPayrollUnlockAttempt failed', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Send test payroll security alert for Super Admin verification.
+     */
+    public function sendPayrollAlertTest(): array
+    {
+        $token = $this->getToken();
+        if (! $token) {
+            return ['ok' => false, 'description' => 'TELEGRAM_BOT_TOKEN is not configured.'];
+        }
+
+        $tz = config('app.timezone', 'Asia/Phnom_Penh');
+        $time = now()->setTimezone($tz)->format('d M Y, h:i:s A') . " ({$tz})";
+        $message = "🧪 <b>Test: Payroll Security Alert</b>\n\n"
+            . "👤 <b>Employee:</b> Test User\n"
+            . "🌐 <b>IP Address:</b> <code>127.0.0.1</code>\n"
+            . "⏰ <b>Time:</b> {$time}\n"
+            . "✅ <b>Status:</b> Payroll Telegram alerts are configured.";
+
+        $results = $this->sendWithResults($message, ['payroll_security', 'login_security']);
+        if (empty($results)) {
+            return ['ok' => false, 'description' => 'No active Telegram destination for Payroll Security or Login & Security Alerts.'];
+        }
+
+        $firstSuccess = collect($results)->firstWhere('ok', true);
+        if ($firstSuccess) {
+            return ['ok' => true, 'sent' => count(array_filter($results, fn ($r) => $r['ok']))];
+        }
+
+        return ['ok' => false, 'description' => $results[0]['description'] ?? 'Failed to send test message.'];
+    }
+
+    /**
      * Send test login alert for Super Admin verification.
      */
     public function sendLoginAlertTest(string $status = 'success'): array

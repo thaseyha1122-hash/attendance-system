@@ -8,6 +8,7 @@ class AttendanceRule extends Model
 {
     protected $fillable = [
         'office_name', 'office_latitude', 'office_longitude', 'allowed_radius', 'gps_verification',
+        'office_require_selfie', 'office_save_selfie', 'office_face_verification',
         'work_start_time', 'work_end_time', 'earliest_checkin_time', 'allow_early_checkin', 'minimum_work_hours',
         'late_grace_minutes', 'auto_mark_late', 'notify_admin_late',
         'allow_outdoor_checkin', 'require_gps', 'require_customer_photo', 'require_customer_location',
@@ -25,6 +26,9 @@ class AttendanceRule extends Model
         'office_longitude'          => 'float',
         'allowed_radius'            => 'integer',
         'gps_verification'          => 'boolean',
+        'office_require_selfie'     => 'boolean',
+        'office_save_selfie'        => 'boolean',
+        'office_face_verification'  => 'boolean',
         'allow_early_checkin'       => 'boolean',
         'minimum_work_hours'        => 'float',
         'late_grace_minutes'        => 'integer',

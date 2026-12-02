@@ -246,7 +246,7 @@ class AttendanceController extends Controller
         $mustVerifyFace = (bool) ($requirements['require_face_verification'] ?? false);
         $hasToken = ! empty($data['face_verification_token']);
 
-        if (! $mustVerifyFace && ! ($user->employee->face_template_status === 'registered' && $photoRequired) && ! $hasToken) {
+        if (! $mustVerifyFace && ! $hasToken) {
             return;
         }
 

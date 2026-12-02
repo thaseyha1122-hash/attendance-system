@@ -8,14 +8,15 @@ import { api } from '../../services/api'
 
 const TABS = [
   { id: 'hours',      icon: Clock,    label: 'Check In & Out',         desc: 'Default start/end times, early check-in, and minimum hours.' },
-  { id: 'gps',        icon: MapPin,   label: 'Office GPS',             desc: 'Office coordinates, allowed radius, and geofence check.' },
-  { id: 'field',      icon: Locate,   label: 'Outdoor & Selfie',       desc: 'Field staff visit requirements and selfie verification.' },
+  { id: 'gps',        icon: MapPin,   label: 'Office & Selfie',        desc: 'Office coordinates, radius, geofence, and office selfie verification.' },
+  { id: 'field',      icon: Locate,   label: 'Outdoor & Selfie',       desc: 'Field staff visit requirements and outdoor selfie verification.' },
   { id: 'qr',         icon: QrCode,   label: 'QR Attendance',          desc: 'Rotating QR code check-in for office staff.' },
   { id: 'automation', icon: Bot,      label: 'Automation & Reminders', desc: 'Missing check-out detection, daily summary, and alerts.' },
 ]
 
 const DEFAULT = {
   office_name: '', office_latitude: '', office_longitude: '', allowed_radius: 100, gps_verification: true,
+  office_require_selfie: false, office_save_selfie: true, office_face_verification: false,
   work_start_time: '08:00', work_end_time: '17:00', earliest_checkin_time: '07:00',
   allow_early_checkin: true, minimum_work_hours: 8,
   allow_outdoor_checkin: true, require_gps: true, require_customer_photo: false, require_customer_location: false,
@@ -299,6 +300,50 @@ function GpsSection({ rules, set }) {
           <MapPin size={15} /> Enter latitude and longitude above to preview on Google Maps
         </div>
       )}
+
+      <SelfieVerificationGroup
+        title="Office Selfie & Identity Verification"
+        staffLabel="office employees"
+        requireKey="office_require_selfie"
+        saveKey="office_save_selfie"
+        faceKey="office_face_verification"
+        rules={rules}
+        set={set}
+      />
+    </div>
+  )
+}
+
+function SelfieVerificationGroup({ title, staffLabel, requireKey, saveKey, faceKey, rules, set }) {
+  return (
+    <div className="border-t border-slate-100 pt-5 dark:border-slate-800">
+      <p className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-400">
+        <Camera size={13} className="text-emerald-600 dark:text-emerald-400" />
+        {title}
+      </p>
+      <div className="grid gap-3 md:grid-cols-2">
+        <RToggle
+          label="Require Attendance Selfie"
+          desc={`Require ${staffLabel} to take a selfie when checking in or out.`}
+          checked={Boolean(rules[requireKey])}
+          onChange={(v) => set(requireKey, v)}
+        />
+        <RToggle
+          label="Save Selfie Image"
+          desc={`Store the captured selfie image for ${staffLabel}.`}
+          checked={Boolean(rules[saveKey])}
+          onChange={(v) => set(saveKey, v)}
+        />
+      </div>
+
+      <div className="mt-3">
+        <RToggle
+          label="Face Verification"
+          desc={`Verify live face liveness and match registered face templates for ${staffLabel}.`}
+          checked={Boolean(rules[faceKey])}
+          onChange={(v) => set(faceKey, v)}
+        />
+      </div>
     </div>
   )
 }
@@ -339,33 +384,15 @@ function FieldAndSelfieSection({ rules, set }) {
         </div>
       </div>
 
-      <div className="border-t border-slate-100 pt-5 dark:border-slate-800">
-        <p className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-400">
-          <Camera size={13} className="text-emerald-600 dark:text-emerald-400" />
-          Selfie & Identity Verification
-        </p>
-        <div className="grid gap-3 md:grid-cols-2">
-          <RToggle
-            label="Require Attendance Selfie"
-            desc="Employees must take a selfie when checking in or out."
-            checked={rules.require_selfie}
-            onChange={(v) => set('require_selfie', v)}
-          />
-          <RToggle
-            label="Save Selfie Image"
-            desc="Store the captured selfie image in storage."
-            checked={rules.save_selfie}
-            onChange={(v) => set('save_selfie', v)}
-          />
-        </div>
-
-          <RToggle
-            label="Face Verification"
-            desc="Verify live face liveness and match registered employee face templates."
-            checked={Boolean(rules.face_verification)}
-            onChange={(v) => set('face_verification', v)}
-          />
-      </div>
+      <SelfieVerificationGroup
+        title="Outdoor Selfie & Identity Verification"
+        staffLabel="outdoor & field staff"
+        requireKey="require_selfie"
+        saveKey="save_selfie"
+        faceKey="face_verification"
+        rules={rules}
+        set={set}
+      />
     </div>
   )
 }

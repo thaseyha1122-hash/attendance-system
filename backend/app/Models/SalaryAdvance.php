@@ -20,8 +20,8 @@ class SalaryAdvance extends Model
     ];
 
     protected $casts = [
-        'amount' => 'float',
-        'remaining_amount' => 'float',
+        'amount' => 'encrypted',
+        'remaining_amount' => 'encrypted',
         'request_date' => 'date',
         'deduct_month' => 'date',
         'approved_at' => 'datetime',

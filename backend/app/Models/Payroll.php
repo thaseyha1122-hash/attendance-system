@@ -27,12 +27,12 @@ class Payroll extends Model
 
     protected $casts = [
         'month' => 'date',
-        'total_base_salary' => 'float',
-        'total_bonus' => 'float',
-        'total_deductions' => 'float',
+        'total_base_salary' => 'encrypted',
+        'total_bonus' => 'encrypted',
+        'total_deductions' => 'encrypted',
         'total_overtime' => 'float',
-        'total_commission' => 'float',
-        'total_net_salary' => 'float',
+        'total_commission' => 'encrypted',
+        'total_net_salary' => 'encrypted',
         'generated_at' => 'datetime',
         'approved_at' => 'datetime',
         'paid_at' => 'datetime',

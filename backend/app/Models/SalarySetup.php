@@ -19,10 +19,10 @@ class SalarySetup extends Model
     ];
 
     protected $casts = [
-        'base_salary' => 'float',
+        'base_salary' => 'encrypted',
         'payroll_day' => 'integer',
-        'overtime_rate' => 'float',
-        'commission_percent' => 'float',
+        'overtime_rate' => 'encrypted',
+        'commission_percent' => 'encrypted',
     ];
 
     public function employee(): BelongsTo

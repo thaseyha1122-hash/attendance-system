@@ -190,6 +190,8 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('permission:payroll.view_all,payroll.view_own,payroll.create,payroll.update,employee_report.view_all,employee_report.view_own');
     Route::put('/employee-monthly-report/payroll-security', [PayrollSecurityController::class, 'update'])
         ->middleware('permission:settings.manage,settings.security');
+    Route::post('/employee-monthly-report/payroll-security/test-telegram', [PayrollSecurityController::class, 'testTelegram'])
+        ->middleware('permission:settings.manage,settings.security');
     Route::get('/employee-monthly-report/payroll-history', [EmployeeMonthlyReportController::class, 'payrollHistory'])
         ->middleware('permission:payroll.view_all,payroll.view_own,payroll.create,payroll.update,employee_report.view_all,employee_report.view_own');
     Route::post('/employee-monthly-report/payroll-history', [EmployeeMonthlyReportController::class, 'savePayrollHistory'])

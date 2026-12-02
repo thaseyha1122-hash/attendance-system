@@ -64,6 +64,7 @@ class EmployeeController extends Controller
             'employment_type' => ['required', 'in:full_time,outdoor_sales'],
             'status' => ['required', 'in:active,inactive,suspended'],
             'require_face_verification' => ['nullable', 'boolean'],
+            'require_selfie' => ['nullable', 'boolean'],
             'require_gps' => ['nullable', 'boolean'],
             'require_ip_restriction' => ['nullable', 'boolean'],
             'create_login' => ['nullable', 'boolean'],
@@ -82,6 +83,18 @@ class EmployeeController extends Controller
         unset($data['photo'], $data['create_login'], $data['login_username'], $data['login_email'], $data['login_password'], $data['role_id']);
         $this->dropMissingTelegramChatId($data);
         $data['last_name'] = $data['last_name'] ?? null;
+
+        $rules = \App\Models\AttendanceRule::firstOrCreate([]);
+        $isOutdoor = ($data['employment_type'] ?? 'full_time') === 'outdoor_sales';
+        $data['require_face_verification'] = array_key_exists('require_face_verification', $data)
+            ? (bool) $data['require_face_verification']
+            : (bool) ($isOutdoor ? $rules->face_verification : $rules->office_face_verification);
+        $data['require_selfie'] = array_key_exists('require_selfie', $data)
+            ? (bool) $data['require_selfie']
+            : (bool) ($isOutdoor ? $rules->require_selfie : $rules->office_require_selfie);
+        $data['require_gps'] = array_key_exists('require_gps', $data)
+            ? (bool) $data['require_gps']
+            : (bool) ($isOutdoor ? $rules->require_gps : $rules->gps_verification);
 
         return DB::transaction(function () use ($data, $request, $createLogin, $loginUsername, $loginEmail, $loginPassword, $roleId) {
             $data['photo_path'] = $this->images->store($request->file('photo'), 'employees/photos');
@@ -144,6 +157,7 @@ class EmployeeController extends Controller
             'employment_type' => ['required', 'in:full_time,outdoor_sales'],
             'status' => ['required', 'in:active,inactive,suspended'],
             'require_face_verification' => ['nullable', 'boolean'],
+            'require_selfie' => ['nullable', 'boolean'],
             'require_gps' => ['nullable', 'boolean'],
             'require_ip_restriction' => ['nullable', 'boolean'],
             'login_username' => ['nullable', 'string', 'max:100', Rule::unique('users', 'name')->ignore($employee->user?->id)],

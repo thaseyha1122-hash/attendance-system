@@ -26,6 +26,7 @@ class TelegramDestinationController extends Controller
         'outdoor_visit',
         'system_alert',
         'login_security',
+        'payroll_security',
         'bonus_approved',
         'other',
     ];
@@ -44,6 +45,7 @@ class TelegramDestinationController extends Controller
         'outdoor_visit' => 'Outdoor Visits',
         'system_alert' => 'System Alerts',
         'login_security' => 'Login & Security Alerts',
+        'payroll_security' => 'Payroll Security Alerts',
         'bonus_approved' => 'Bonus Approved',
         'other' => 'Other',
     ];

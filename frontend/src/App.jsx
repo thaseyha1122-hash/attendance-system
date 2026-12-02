@@ -65,6 +65,7 @@ import LoginPage from './pages/LoginPage'
 import MobileNav from './components/layout/MobileNav'
 import AttendanceActionModal from './components/attendance/AttendanceActionModal'
 import EmployeeModal from './components/employees/EmployeeModal'
+import NoticeAlertCard from './components/shared/NoticeAlertCard'
 import VisitModal from './components/visits/VisitModal'
 import MealModal from './components/visits/MealModal'
 import HotelModal from './components/visits/HotelModal'
@@ -913,6 +914,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
   const [pendingRequestType, setPendingRequestType] = useState(null)
   const [modal, setModal] = useState(null)
   const [editingEmployee, setEditingEmployee] = useState(null)
+  const [actionAlert, setActionAlert] = useState(null)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false)
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
@@ -2353,9 +2355,27 @@ function AppShell({ isLoaded, initialBranding = {} }) {
               setModal(null)
               setEditingEmployee(null)
             }
+            if (options.message) {
+              setActionAlert({
+                title: options.title || (options.ok === false ? 'Action Failed' : 'Success'),
+                text: options.message,
+                ok: options.ok !== false,
+              })
+            }
             loadRealData(user)
           }}
         />
+      )}
+      {actionAlert && (
+        <div className="fixed inset-0 z-[70]">
+          <NoticeAlertCard
+            open
+            variant={actionAlert.ok ? 'success' : 'error'}
+            title={actionAlert.title}
+            message={actionAlert.text}
+            onConfirm={() => setActionAlert(null)}
+          />
+        </div>
       )}
       {modal === 'visit' && <VisitModal onClose={() => setModal(null)} onSaved={() => { setModal(null); loadRealData(user) }} />}
       {modal === 'place-visit' && (

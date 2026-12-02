@@ -33,16 +33,24 @@ class AttendanceRuleService
 
         $rules = $this->rules();
         $attendanceType ??= $this->attendanceTypeFor($employee);
+        $isOutdoor = $attendanceType === 'outdoor';
 
-        $requireFaceVerification = config('attendance.face_verification_enabled', false)
-            || (bool) ($employee?->require_face_verification)
-            || (bool) $rules->face_verification;
+        $ruleRequireSelfie = $isOutdoor ? (bool) $rules->require_selfie : (bool) $rules->office_require_selfie;
+        $ruleSaveSelfie = $isOutdoor ? (bool) $rules->save_selfie : (bool) $rules->office_save_selfie;
+        $ruleFaceVerification = $isOutdoor ? (bool) $rules->face_verification : (bool) $rules->office_face_verification;
 
-        $requirePhoto = $requireFaceVerification || $rules->require_selfie;
-
-        $requireGps = config('attendance.require_gps_on_checkin', true)
-            || (bool) ($employee?->require_gps)
-            || ($attendanceType === 'outdoor' && $rules->require_gps);
+        if ($employee) {
+            $requireFaceVerification = config('attendance.face_verification_enabled', false)
+                || (bool) $employee->require_face_verification;
+            $requirePhoto = $requireFaceVerification || (bool) $employee->require_selfie;
+            $requireGps = (bool) $employee->require_gps;
+        } else {
+            $requireFaceVerification = config('attendance.face_verification_enabled', false)
+                || $ruleFaceVerification;
+            $requirePhoto = $requireFaceVerification || $ruleRequireSelfie;
+            $requireGps = config('attendance.require_gps_on_checkin', true)
+                || ($isOutdoor && $rules->require_gps);
+        }
 
         return [
             'attendance_type' => $attendanceType,
@@ -50,7 +58,7 @@ class AttendanceRuleService
             'require_photo' => $requirePhoto,
             'require_face_verification' => $requireFaceVerification,
             'face_registered' => $employee?->face_template_status === 'registered',
-            'save_selfie' => (bool) $rules->save_selfie,
+            'save_selfie' => $ruleSaveSelfie,
         ];
     }
 

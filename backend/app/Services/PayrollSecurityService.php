@@ -12,6 +12,7 @@ class PayrollSecurityService
     private const ENABLED_KEY = 'payroll_lock_enabled';
     private const PIN_HASH_KEY = 'payroll_lock_pin_hash';
     private const MINUTES_KEY = 'payroll_lock_minutes';
+    private const TELEGRAM_NOTIFY_KEY = 'payroll_lock_telegram_notify';
 
     public function status(Request $request): array
     {
@@ -25,6 +26,7 @@ class PayrollSecurityService
             'unlock_minutes' => $this->unlockMinutes($settings),
             'unlock_expires_at' => $expiresAt,
             'has_pin' => filled($settings[self::PIN_HASH_KEY] ?? null),
+            'telegram_notify' => $this->isTelegramNotifyEnabled($settings),
         ];
     }
 
@@ -37,7 +39,12 @@ class PayrollSecurityService
         }
 
         $hash = $settings[self::PIN_HASH_KEY] ?? null;
+        $notifyTelegram = $this->isTelegramNotifyEnabled($settings) && $request->user();
+
         if (! $hash || ! Hash::check($pin, $hash)) {
+            if ($notifyTelegram) {
+                app(TelegramNotificationService::class)->notifyPayrollUnlockAttempt($request->user(), $request, false);
+            }
             abort(422, 'Payroll PIN is incorrect.');
         }
 
@@ -46,10 +53,14 @@ class PayrollSecurityService
         Cache::put($this->unlockCacheKey($request), true, $expiresAt);
         Cache::put($this->expiresCacheKey($request), $expiresAt->toIso8601String(), $expiresAt);
 
+        if ($notifyTelegram) {
+            app(TelegramNotificationService::class)->notifyPayrollUnlockAttempt($request->user(), $request, true);
+        }
+
         return $this->status($request);
     }
 
-    public function updateSettings(Request $request, bool $enabled, int $minutes, ?string $pin = null): array
+    public function updateSettings(Request $request, bool $enabled, int $minutes, ?string $pin = null, ?bool $telegramNotify = null): array
     {
         abort_unless($request->user()?->hasRole('super_admin'), 403, 'Only Super Admin can change payroll security.');
 
@@ -66,6 +77,13 @@ class PayrollSecurityService
             ['key' => self::MINUTES_KEY],
             ['value' => (string) max(1, min(480, $minutes)), 'group' => 'payroll'],
         );
+
+        if ($telegramNotify !== null) {
+            SystemSetting::updateOrCreate(
+                ['key' => self::TELEGRAM_NOTIFY_KEY],
+                ['value' => $telegramNotify ? '1' : '0', 'group' => 'payroll'],
+            );
+        }
 
         if ($pin) {
             SystemSetting::updateOrCreate(
@@ -97,6 +115,11 @@ class PayrollSecurityService
         return ($settings[self::ENABLED_KEY] ?? '0') === '1' && filled($settings[self::PIN_HASH_KEY] ?? null);
     }
 
+    private function isTelegramNotifyEnabled(array $settings): bool
+    {
+        return ($settings[self::TELEGRAM_NOTIFY_KEY] ?? '0') === '1';
+    }
+
     private function unlockMinutes(array $settings): int
     {
         return max(1, min(480, (int) ($settings[self::MINUTES_KEY] ?? 15)));
@@ -105,7 +128,7 @@ class PayrollSecurityService
     private function settings(): array
     {
         return Cache::remember('payroll_security.settings', now()->addMinutes(10), fn () => SystemSetting::query()
-            ->whereIn('key', [self::ENABLED_KEY, self::PIN_HASH_KEY, self::MINUTES_KEY])
+            ->whereIn('key', [self::ENABLED_KEY, self::PIN_HASH_KEY, self::MINUTES_KEY, self::TELEGRAM_NOTIFY_KEY])
             ->pluck('value', 'key')
             ->all());
     }

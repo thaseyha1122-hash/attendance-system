@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   AlertCircle,
   AlertTriangle,
+  BellRing,
   CalendarDays,
   Check,
   ChevronRight,
@@ -13,6 +14,8 @@ import {
   FileText,
   Hammer,
   HardDrive,
+  Lock,
+  LockOpen,
   Mail,
   Map,
   MapPin,
@@ -970,13 +973,14 @@ function PayrollSettingsPanel({ user, notify }) {
   const isSuperAdmin = user?.role?.slug === 'super_admin'
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [security, setSecurity] = useState({ enabled: false, unlock_minutes: 15, has_pin: false })
+  const [testingTelegram, setTestingTelegram] = useState(false)
+  const [security, setSecurity] = useState({ enabled: false, unlock_minutes: 15, has_pin: false, telegram_notify: false })
   const [pin, setPin] = useState('')
 
   const loadSecurity = () => {
     setLoading(true)
     api.get('/employee-monthly-report/payroll-security')
-      .then((res) => setSecurity(res.data || { enabled: false, unlock_minutes: 15, has_pin: false }))
+      .then((res) => setSecurity({ enabled: false, unlock_minutes: 15, has_pin: false, telegram_notify: false, ...(res.data || {}) }))
       .catch((err) => notify?.(err.response?.data?.message || 'Could not load payroll security.', false))
       .finally(() => setLoading(false))
   }
@@ -1000,10 +1004,11 @@ function PayrollSettingsPanel({ user, notify }) {
       const payload = {
         enabled: Boolean(security.enabled),
         unlock_minutes: Number(security.unlock_minutes || 15),
+        telegram_notify: Boolean(security.telegram_notify),
       }
       if (pin) payload.pin = pin
       const res = await api.put('/employee-monthly-report/payroll-security', payload)
-      setSecurity(res.data || security)
+      setSecurity((prev) => ({ ...prev, ...(res.data || {}) }))
       setPin('')
       notify?.('Payroll security saved.', true)
     } catch (err) {
@@ -1013,13 +1018,34 @@ function PayrollSettingsPanel({ user, notify }) {
     }
   }
 
+  const testPayrollTelegram = async () => {
+    if (!isSuperAdmin) {
+      notify?.('Only Super Admin can test payroll Telegram alerts.', false)
+      return
+    }
+    setTestingTelegram(true)
+    try {
+      const res = await api.post('/employee-monthly-report/payroll-security/test-telegram')
+      notify?.(res.data?.message || 'Test payroll alert sent to Telegram.', true)
+    } catch (err) {
+      notify?.(err.response?.data?.message || 'Failed to send test payroll alert.', false)
+    } finally {
+      setTestingTelegram(false)
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-slate-200/85 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
           <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-500/20 dark:bg-emerald-950/40 dark:text-emerald-300">
-              <Wallet size={17} />
+            <div className={clsx(
+              'grid h-9 w-9 shrink-0 place-items-center rounded-xl ring-1',
+              security.enabled
+                ? 'bg-emerald-50 text-emerald-600 ring-emerald-500/20 dark:bg-emerald-950/40 dark:text-emerald-300'
+                : 'bg-slate-100 text-slate-500 ring-slate-300/60 dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-700',
+            )}>
+              {security.enabled ? <Lock size={17} /> : <LockOpen size={17} />}
             </div>
             <div>
               <h2 className="text-sm font-bold text-slate-950 dark:text-white">Payroll History Security</h2>
@@ -1029,13 +1055,14 @@ function PayrollSettingsPanel({ user, notify }) {
             </div>
           </div>
           <span className={clsx(
-            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold',
+            'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ring-1',
             security.enabled
-              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
-              : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+              ? 'bg-emerald-50 text-emerald-700 ring-emerald-500/25 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-500/30'
+              : 'bg-rose-50 text-rose-600 ring-rose-500/20 dark:bg-rose-950/40 dark:text-rose-400 dark:ring-rose-500/25',
           )}>
-            <ShieldCheck size={12} />
-            {security.enabled ? 'Lock Enabled' : 'Lock Disabled'}
+            <span className={clsx('h-1.5 w-1.5 rounded-full', security.enabled ? 'bg-emerald-500' : 'bg-rose-500')} />
+            {security.enabled ? <Lock size={12} /> : <LockOpen size={12} />}
+            {security.enabled ? 'ON · Lock Enabled' : 'OFF · Lock Disabled'}
           </span>
         </div>
 
@@ -1051,9 +1078,29 @@ function PayrollSettingsPanel({ user, notify }) {
             <div className="grid gap-4 lg:grid-cols-[1fr_220px]">
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/40">
                 <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">Require Payroll PIN</p>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Locks Payroll History for every user until they enter the PIN.</p>
+                  <div className="flex items-start gap-2.5">
+                    <div className={clsx(
+                      'mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg',
+                      security.enabled
+                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
+                        : 'bg-slate-200/80 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+                    )}>
+                      {security.enabled ? <Lock size={14} /> : <LockOpen size={14} />}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-bold text-slate-900 dark:text-white">Require Payroll PIN</p>
+                        <span className={clsx(
+                          'rounded px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide',
+                          security.enabled
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
+                        )}>
+                          {security.enabled ? 'ON' : 'OFF'}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Locks Payroll History for every user until they enter the PIN.</p>
+                    </div>
                   </div>
                   <button
                     className={clsx('relative h-6 w-11 shrink-0 rounded-full transition-colors', security.enabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700')}
@@ -1074,6 +1121,58 @@ function PayrollSettingsPanel({ user, notify }) {
                 onChange={(event) => setSecurity((current) => ({ ...current, unlock_minutes: event.target.value }))}
               />
             </div>
+
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/40">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-start gap-2.5">
+                  <div className={clsx(
+                    'mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg',
+                    security.telegram_notify
+                      ? 'bg-sky-100 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400'
+                      : 'bg-slate-200/80 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+                  )}>
+                    <BellRing size={14} />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">Telegram Notification on Payroll Access</p>
+                      <span className={clsx(
+                        'rounded px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide',
+                        security.telegram_notify
+                          ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
+                          : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
+                      )}>
+                        {security.telegram_notify ? 'ON' : 'OFF'}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      Notify Telegram (Payroll Security / Login &amp; Security Alerts) whenever a user tries to unlock Payroll History.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={testPayrollTelegram}
+                    disabled={!isSuperAdmin || testingTelegram || saving}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-bold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <Send size={12} />
+                    {testingTelegram ? 'Sending…' : 'Test Alert'}
+                  </button>
+                  <button
+                    className={clsx('relative h-6 w-11 shrink-0 rounded-full transition-colors', security.telegram_notify ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700')}
+                    onClick={() => setSecurity((current) => ({ ...current, telegram_notify: !current.telegram_notify }))}
+                    type="button"
+                    disabled={!isSuperAdmin || saving}
+                    aria-pressed={Boolean(security.telegram_notify)}
+                  >
+                    <span className={clsx('absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform', security.telegram_notify ? 'translate-x-[22px]' : 'translate-x-0.5')} />
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
               <Field
                 label={security.has_pin ? 'Change Payroll PIN' : 'Set Payroll PIN'}
