@@ -827,7 +827,7 @@ const sidebarManageItems = [
   { label: 'Positions', target: 'Positions', icon: BriefcaseBusiness, group: 'org', permissions: ['positions.view', 'positions.manage'] },
   { label: 'Branches', target: 'Branches', icon: Building2, group: 'org', permissions: ['departments.manage'] },
   { label: 'Outdoor Sales', target: 'Outdoor Sales', icon: Navigation, group: 'field', permissions: ['sales.view', 'sales.manage'] },
-  { label: 'Live Tracking', target: 'Live Tracking', icon: MapPinned, group: 'field', permissions: ['gps.view', 'sales.view', 'sales.manage'] },
+  { label: 'Live Tracking', target: 'Live Tracking', icon: MapPinned, group: 'field', permissions: ['gps.view', 'gps.live', 'gps.history', 'sales.view', 'sales.manage'] },
   { label: 'Roles & Permissions', target: 'Roles & Permissions', icon: ShieldCheck, group: 'system', permissions: ['roles.manage', 'permissions.manage'] },
   { label: 'User Activity', target: 'User Activity', icon: Activity, group: 'system', superAdminOnly: true },
   { label: 'Website Branding', target: 'Website Branding', icon: Image, group: 'system', permissions: ['settings.manage'] },

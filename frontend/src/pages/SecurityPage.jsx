@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertCircle,
   AlertTriangle,
@@ -233,11 +233,17 @@ function PermissionTypesSettings() {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)
   const [notice, setNotice]   = useState({ text: '', ok: true })
+  const noticeTimerRef        = useRef(null)
 
-  const notify = (text, ok = true) => {
+  const notify = useCallback((text, ok = true) => {
     setNotice({ text, ok })
-    window.setTimeout(() => setNotice({ text: '', ok: true }), 3000)
-  }
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current)
+    noticeTimerRef.current = window.setTimeout(() => setNotice({ text: '', ok: true }), 3000)
+  }, [])
+
+  useEffect(() => () => {
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current)
+  }, [])
 
   const load = () => {
     setLoading(true)

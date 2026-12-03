@@ -140,11 +140,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/tracking/location', [TrackingController::class, 'location'])->middleware('throttle:120,1');
     Route::post('/tracking/stop', [TrackingController::class, 'stop'])->middleware('throttle:60,1');
     Route::get('/tracking/active', [TrackingController::class, 'active'])
-        ->middleware('permission:gps.view,sales.view,sales.manage,attendance.view_all');
+        ->middleware('permission:gps.view,gps.live,gps.history,sales.view,sales.manage,attendance.view_all');
     Route::get('/tracking/employees', [TrackingController::class, 'employees'])
-        ->middleware('permission:gps.view,sales.view,sales.manage,attendance.view_all');
+        ->middleware('permission:gps.view,gps.live,gps.history,sales.view,sales.manage,attendance.view_all');
     Route::get('/tracking/employees/{employee}/history', [TrackingController::class, 'history'])
-        ->middleware('permission:gps.view,sales.view,sales.manage,attendance.view_all');
+        ->middleware('permission:gps.view,gps.live,gps.history,sales.view,sales.manage,attendance.view_all');
 
     // Place Visits
     Route::get('/place-visits', [PlaceVisitController::class, 'index'])

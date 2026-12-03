@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Bot,
@@ -246,7 +246,10 @@ export default function TelegramNotificationSettings({ notify }) {
   const preview = useMemo(() => applyTemplate(template?.message_template), [template?.message_template])
   const connected = settings.status === 'connected'
 
-  const showNotice = useCallback((text, ok = true) => notify?.(text, ok), [notify])
+  const notifyRef = useRef(notify)
+  notifyRef.current = notify
+
+  const showNotice = useCallback((text, ok = true) => notifyRef.current?.(text, ok), [])
 
   const loadData = useCallback(async () => {
     setLoading(true)
