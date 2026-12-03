@@ -156,6 +156,10 @@ export default function LoginPage({
       }
       onLogin(response.user)
     } catch (exception) {
+      if (!exception.response) {
+        setError('Cannot connect to server. Check your network or VITE_API_URL setting.')
+        return
+      }
       const fieldError = exception.response?.data?.errors?.username?.[0] || exception.response?.data?.errors?.password?.[0]
       setError(fieldError || exception.response?.data?.message || 'Login failed. Check your username and password.')
     } finally {
@@ -346,10 +350,10 @@ export default function LoginPage({
         </section>
 
         {/* ── Right Form Panel ── */}
-        <section className="relative flex min-h-screen flex-col items-center justify-start px-4 pb-8 pt-4 sm:px-8 lg:justify-center lg:py-8">
+        <section className="relative flex min-h-screen flex-col items-center justify-start px-2 pb-4 pt-2.5 sm:px-8 sm:pb-8 sm:pt-4 lg:justify-center lg:py-8">
 
           {/* Top Bar Controls (Language Switcher + Theme Toggle) */}
-          <div className="z-20 mb-4 flex w-full max-w-[430px] items-center justify-end gap-2 lg:absolute lg:right-6 lg:top-6 lg:mb-0 lg:w-auto">
+          <div className="z-20 mb-2.5 flex w-full items-center justify-end gap-2 sm:max-w-[430px] lg:absolute lg:right-6 lg:top-6 lg:mb-0 lg:w-auto">
             {onChangeLanguage && (
               <div className="inline-flex h-10 items-center rounded-xl border border-slate-200/90 bg-white p-1 shadow-sm dark:border-white/10 dark:bg-[#0d2235]">
                 <button
@@ -397,7 +401,7 @@ export default function LoginPage({
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
-            className="w-full max-w-[430px] rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xl shadow-slate-200/70 dark:border-white/10 dark:bg-[#0d2235] dark:shadow-black/50 sm:p-9"
+            className="w-full rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xl shadow-slate-200/70 dark:border-white/10 dark:bg-[#0d2235] dark:shadow-black/50 sm:max-w-[430px] sm:rounded-3xl sm:p-9"
           >
             <AnimatePresence mode="wait">
               {mode === 'login' ? (
@@ -456,6 +460,9 @@ export default function LoginPage({
                           }}
                           type="text"
                           autoComplete="username"
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
                           autoFocus={!savedUsername}
                           placeholder={copy.usernamePlaceholder}
                           required

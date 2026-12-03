@@ -1,9 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import axios from 'axios'
 import './index.css'
 import App from './App.jsx'
-import { warmupBackendShield } from './services/api'
+import { api } from './services/api'
 import { applyDocumentBranding } from './utils/branding'
 
 // Filter out external/bot-protection script console warnings (e.g. feature_collector.js)
@@ -33,30 +32,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   })
 }
 
-const apiBase =
-  typeof window !== 'undefined' && window.location.hostname.endsWith('vercel.app')
-    ? '/api'
-    : (import.meta.env.VITE_API_URL || '/api')
-
-const publicApi = axios.create({
-  baseURL: apiBase,
-  withCredentials: true,
-  headers: { Accept: 'application/json' },
-})
-
-publicApi.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const config = error?.config
-    if (config && !error.response && !config._shieldRetried) {
-      config._shieldRetried = true
-      await warmupBackendShield()
-      return publicApi.request(config)
-    }
-    return Promise.reject(error)
-  },
-)
-
 function bootstrap() {
   let cachedBranding
   try {
@@ -76,12 +51,13 @@ function bootstrap() {
   )
 
   // Refresh branding silently in the background
-  publicApi
+  api
     .get('/settings/branding')
     .then(({ data }) => {
       if (data && typeof data === 'object') {
         localStorage.setItem('attendance_branding_cache', JSON.stringify(data))
         applyDocumentBranding(data)
+        window.dispatchEvent(new CustomEvent('attendance-branding-updated', { detail: data }))
       }
     })
     .catch(() => {

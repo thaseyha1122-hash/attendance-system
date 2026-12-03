@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\PermissionTypeController;
 use App\Http\Controllers\Api\PositionController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RoleController;
+use App\Http\Controllers\Api\TrackingController;
 use App\Http\Controllers\Api\TelegramDestinationController;
 use App\Http\Controllers\Api\TelegramNotificationController;
 use App\Http\Controllers\Api\TelegramWebhookController;
@@ -133,6 +134,17 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('permission:visits.update,visits.manage,visits.create');
     Route::patch('/customer-visits/{customerVisit}/checkout', [CustomerVisitController::class, 'checkout'])
         ->middleware('permission:visits.update,visits.manage');
+
+    // Live Employee GPS Tracking
+    Route::post('/tracking/start', [TrackingController::class, 'start'])->middleware('throttle:60,1');
+    Route::post('/tracking/location', [TrackingController::class, 'location'])->middleware('throttle:120,1');
+    Route::post('/tracking/stop', [TrackingController::class, 'stop'])->middleware('throttle:60,1');
+    Route::get('/tracking/active', [TrackingController::class, 'active'])
+        ->middleware('permission:gps.view,sales.view,sales.manage,attendance.view_all');
+    Route::get('/tracking/employees', [TrackingController::class, 'employees'])
+        ->middleware('permission:gps.view,sales.view,sales.manage,attendance.view_all');
+    Route::get('/tracking/employees/{employee}/history', [TrackingController::class, 'history'])
+        ->middleware('permission:gps.view,sales.view,sales.manage,attendance.view_all');
 
     // Place Visits
     Route::get('/place-visits', [PlaceVisitController::class, 'index'])

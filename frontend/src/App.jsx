@@ -56,6 +56,8 @@ import MyAttendanceReportsPage from './pages/MyAttendanceReportsPage'
 import EmployeeMonthlyReportPage from './pages/EmployeeMonthlyReportPage'
 import EmployeeDashboardPage from './pages/EmployeeDashboardPage'
 import EmployeePerformancePage from './pages/EmployeePerformancePage'
+import LiveTrackingPage from './pages/LiveTrackingPage'
+import { useLiveGpsTracking } from './hooks/useLiveGpsTracking'
 import CertificatesPage from './pages/CertificatesPage'
 import MyCertificatesPage from './pages/MyCertificatesPage'
 import CertificateVerifyPage from './pages/CertificateVerifyPage'
@@ -825,6 +827,7 @@ const sidebarManageItems = [
   { label: 'Positions', target: 'Positions', icon: BriefcaseBusiness, group: 'org', permissions: ['positions.view', 'positions.manage'] },
   { label: 'Branches', target: 'Branches', icon: Building2, group: 'org', permissions: ['departments.manage'] },
   { label: 'Outdoor Sales', target: 'Outdoor Sales', icon: Navigation, group: 'field', permissions: ['sales.view', 'sales.manage'] },
+  { label: 'Live Tracking', target: 'Live Tracking', icon: MapPinned, group: 'field', permissions: ['gps.view', 'sales.view', 'sales.manage'] },
   { label: 'Roles & Permissions', target: 'Roles & Permissions', icon: ShieldCheck, group: 'system', permissions: ['roles.manage', 'permissions.manage'] },
   { label: 'User Activity', target: 'User Activity', icon: Activity, group: 'system', superAdminOnly: true },
   { label: 'Website Branding', target: 'Website Branding', icon: Image, group: 'system', permissions: ['settings.manage'] },
@@ -927,6 +930,10 @@ function AppShell({ isLoaded, initialBranding = {} }) {
   const [pullRefreshing, setPullRefreshing] = useState(false)
   const bootstrapRequestRef = useRef(null)
   const [data, setData] = useState(() => readCachedBootstrap(initialBranding))
+  const liveGps = useLiveGpsTracking({
+    enabled: Boolean(user?.employee_id || user?.employee?.id),
+    todayAttendance: data.todayAttendance,
+  })
 
   useEffect(() => {
     setBarsHidden(false)
@@ -1118,6 +1125,19 @@ function AppShell({ isLoaded, initialBranding = {} }) {
       setLocationLanguage(data.appSettings.gps_location_language)
     }
   }, [data.appSettings])
+
+  useEffect(() => {
+    const onBrandingUpdated = (event) => {
+      const nextBranding = event?.detail
+      if (!nextBranding || typeof nextBranding !== 'object') return
+      setData((current) => ({
+        ...current,
+        appSettings: { ...(current.appSettings || {}), ...nextBranding },
+      }))
+    }
+    window.addEventListener('attendance-branding-updated', onBrandingUpdated)
+    return () => window.removeEventListener('attendance-branding-updated', onBrandingUpdated)
+  }, [])
 
   useEffect(() => {
     if (!userMenuOpen && !languageMenuOpen) return
@@ -1379,6 +1399,7 @@ function AppShell({ isLoaded, initialBranding = {} }) {
     'IP Access': <UsersRolesPage initialTab="ip" />,
     'User Activity': user?.role?.slug === 'super_admin' ? <UserActivityPage {...props} /> : null,
     'Outdoor Sales': <OutdoorSalesPage {...props} />,
+    'Live Tracking': <LiveTrackingPage {...props} />,
     Reports: <ReportsPage {...props} />,
     Security: <SecurityPage refresh={() => loadRealData(user)} />,
   }
@@ -2008,6 +2029,30 @@ function AppShell({ isLoaded, initialBranding = {} }) {
 
               {/* Right Controls: Ordered cleanly [Status Pill] | [Search, Theme, Lang, Bell] | [Profile] */}
               <div className="flex items-center gap-2.5 sm:gap-3">
+                {liveGps.isActive && (
+                  <span
+                    title={liveGps.error || 'GPS tracking is active during your shift and stops at check-out.'}
+                    className={clsx(
+                      'hidden h-10 items-center gap-1.5 rounded-xl border px-3 text-[11px] font-bold shadow-2xs lg:inline-flex',
+                      liveGps.status === 'tracking'
+                        ? 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800/60 dark:bg-sky-950/50 dark:text-sky-300'
+                        : liveGps.status === 'denied'
+                          ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-300'
+                          : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300',
+                    )}
+                  >
+                    <MapPinned size={13} />
+                    <span>
+                      {liveGps.status === 'tracking'
+                        ? 'GPS Tracking'
+                        : liveGps.status === 'denied'
+                          ? 'GPS Denied'
+                          : liveGps.pendingCount > 0
+                            ? `GPS Queued (${liveGps.pendingCount})`
+                            : 'GPS Connecting'}
+                    </span>
+                  </span>
+                )}
                 {/* 1. Live Duty Status Action Pill */}
                 <button
                   type="button"

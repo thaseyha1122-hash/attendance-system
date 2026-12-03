@@ -47,4 +47,5 @@ class Employee extends Model
     public function salarySetup() { return $this->hasOne(SalarySetup::class); }
     public function payrollItems() { return $this->hasMany(PayrollItem::class); }
     public function salaryAdvances() { return $this->hasMany(SalaryAdvance::class); }
+    public function locationLogs() { return $this->hasMany(EmployeeLocationLog::class); }
 }
