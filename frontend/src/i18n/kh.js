@@ -133,6 +133,7 @@ const kh = {
   'Send Website Notification': 'ផ្ញើការជូនដំណឹងគេហទំព័រ',
   'Set Permissions': 'កំណត់សិទ្ធិ',
   'Settings': 'ការកំណត់',
+  'Settings Guide': 'មគ្គុទ្ទេសក៍ការកំណត់',
   'Status': 'ស្ថានភាព',
   'Submit': 'ដាក់ស្នើ',
   'Submit Report': 'ដាក់ស្នើរបាយការណ៍',

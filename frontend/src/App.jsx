@@ -141,6 +141,7 @@ const settingsSubItems = [
   { label: 'GPS & Tracking', target: 'GPS & Tracking', section: 'gps', permissions: ['settings.view', 'settings.manage'] },
   { label: 'Telegram Notifications', target: 'Telegram Notifications', section: 'telegram', permissions: ['settings.view', 'settings.manage'] },
   { label: 'Security Settings', target: 'Security Settings', section: 'security', permissions: ['settings.security', 'settings.manage'] },
+  { label: 'Settings Guide', target: 'Settings Guide', section: 'guide', permissions: ['settings.view', 'settings.manage'] },
 ]
 
 const SETTINGS_TARGETS = new Set(['Settings', ...settingsSubItems.map((item) => item.target)])
@@ -931,7 +932,10 @@ function AppShell({ isLoaded, initialBranding = {} }) {
   const bootstrapRequestRef = useRef(null)
   const [data, setData] = useState(() => readCachedBootstrap(initialBranding))
   const liveGps = useLiveGpsTracking({
-    enabled: Boolean(user?.employee_id || user?.employee?.id),
+    enabled: Boolean(
+      (user?.employee_id || user?.employee?.id)
+      && (data.todayAttendance?.requirements?.require_gps ?? user?.employee?.require_gps ?? false)
+    ),
     todayAttendance: data.todayAttendance,
   })
 
@@ -1363,14 +1367,14 @@ function AppShell({ isLoaded, initialBranding = {} }) {
     Notifications: <NotificationsPage {...props} />,
     Profile: <ProfilePage {...props} />,
     'Website Branding': <BrandingPage {...props} />,
-    Settings: <SecurityPage user={user} refresh={() => loadRealData(user)} activeSection="general" />,
+    Settings: <SecurityPage user={user} refresh={() => loadRealData(user)} activeSection="general" language={language} />,
     ...Object.fromEntries(
       settingsSubItems.map((item) => [
         item.target,
-        <SecurityPage key={item.section} user={user} refresh={() => loadRealData(user)} activeSection={item.section} />,
+        <SecurityPage key={item.section} user={user} refresh={() => loadRealData(user)} activeSection={item.section} language={language} />,
       ]),
     ),
-    'Help & Support': <SecurityPage user={user} refresh={() => loadRealData(user)} />,
+    'Help & Support': <SecurityPage user={user} refresh={() => loadRealData(user)} activeSection="guide" language={language} />,
     'Attendance History': <AttendanceHistoryPage {...props} viewMode="all" initialTab="daily" />,
     'Admin Attendance Reports': <AttendanceHistoryPage {...props} viewMode="all" initialTab="analytics" />,
     'My Attendance Reports': <MyAttendanceReportsPage {...props} />,

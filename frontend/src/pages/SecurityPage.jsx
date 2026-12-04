@@ -3,6 +3,7 @@ import {
   AlertCircle,
   AlertTriangle,
   BellRing,
+  BookOpen,
   CalendarDays,
   Check,
   ChevronRight,
@@ -42,6 +43,7 @@ import WorkScheduleSettings from '../components/settings/WorkScheduleSettings'
 import TelegramNotificationSettings from '../components/settings/TelegramNotificationSettings'
 import LateRulesSettings from '../components/settings/LateRulesSettings'
 import BonusRulesSettings from '../components/settings/BonusRulesSettings'
+import SettingsGuidePanel from '../components/settings/SettingsGuidePanel'
 import AssignPermissionTypeModal, { PERM_COLORS, EMPTY_PERM_FORM } from '../components/settings/AssignPermissionTypeModal'
 import { setLocationLanguage } from '../utils/geocode'
 
@@ -55,12 +57,13 @@ const settingsSections = [
   { id: 'gps', label: 'GPS & Tracking', icon: Wifi },
   { id: 'telegram', label: 'Telegram Notifications', icon: Send },
   { id: 'security', label: 'Security Settings', icon: ShieldCheck },
+  { id: 'guide', label: 'Settings Guide', icon: BookOpen },
 ]
 
 const SAVEABLE_SECTIONS = new Set(['general', 'gps', 'security'])
-const STANDALONE_SECTIONS = new Set(['late-rules', 'bonus-rules', 'payroll', 'telegram'])
+const STANDALONE_SECTIONS = new Set(['late-rules', 'bonus-rules', 'payroll', 'telegram', 'guide'])
 
-export default function SecurityPage({ user, refresh, activeSection: controlledSection }) {
+export default function SecurityPage({ user, refresh, activeSection: controlledSection, language = 'en' }) {
   const [internalSection, setInternalSection] = useState('general')
   const activeSection = controlledSection || internalSection
   const setActiveSection = setInternalSection
@@ -201,7 +204,7 @@ export default function SecurityPage({ user, refresh, activeSection: controlledS
           <div className={clsx(isStandaloneSection ? '' : 'space-y-4 p-4 sm:p-5')}>
             {loadingSettings && !isStandaloneSection
               ? <p className="text-sm text-slate-500 dark:text-slate-400">Loading settings...</p>
-              : renderSettingsContent(activeSection, showNotice, settings, updateSetting, refresh, user)}
+              : renderSettingsContent(activeSection, showNotice, settings, updateSetting, refresh, user, language)}
           </div>
         </section>
       </div>
@@ -209,7 +212,7 @@ export default function SecurityPage({ user, refresh, activeSection: controlledS
   )
 }
 
-function renderSettingsContent(section, notify, settings, updateSetting, refresh, user) {
+function renderSettingsContent(section, notify, settings, updateSetting, refresh, user, language = 'en') {
   const sp = { settings, onUpdate: updateSetting }
   switch (section) {
     case 'general':    return <GeneralSettings {...sp} onSettingsSaved={refresh} />
@@ -221,6 +224,7 @@ function renderSettingsContent(section, notify, settings, updateSetting, refresh
     case 'gps':        return <GpsTracking {...sp} />
     case 'telegram':   return <TelegramNotificationSettings notify={notify} />
     case 'security':   return <SecuritySettings {...sp} />
+    case 'guide':      return <SettingsGuidePanel language={language} />
     default:           return <GeneralSettings {...sp} />
   }
 }
